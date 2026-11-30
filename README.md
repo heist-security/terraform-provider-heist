@@ -15,6 +15,7 @@ Go SDK in [heist-go](https://github.com/heist-security/heist-go).
 | Data source | `heist_applications` | Lists applications matching filters |
 | Data source | `heist_credential` | A credential's safe metadata and application links |
 | Data source | `heist_credentials` | Every credential's safe metadata and application links |
+| Data source | `heist_routes` | Lists discovered routes matching filters, with finding aggregates |
 
 Reference documentation for each is in [`docs/`](docs/). Credential secrets
 are write-only attributes, which need Terraform 1.11 or later.

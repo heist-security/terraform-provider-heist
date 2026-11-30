@@ -173,9 +173,9 @@ data "heist_applications" "none" {
 				resource.TestCheckResourceAttr("data.heist_applications.roots", "applications.#", "2"),
 				resource.TestCheckTypeSetElemNestedAttrs("data.heist_applications.roots", "applications.*", map[string]string{"id": root.Id}),
 				resource.TestCheckTypeSetElemNestedAttrs("data.heist_applications.roots", "applications.*", map[string]string{"id": review.Id}),
-				checkApplicationIDsSorted("data.heist_applications.all"),
-				checkApplicationIDsSorted("data.heist_applications.children"),
-				checkApplicationIDsSorted("data.heist_applications.roots"),
+				checkIDsSorted("data.heist_applications.all", "applications"),
+				checkIDsSorted("data.heist_applications.children", "applications"),
+				checkIDsSorted("data.heist_applications.roots", "applications"),
 				resource.TestCheckResourceAttr("data.heist_applications.review", "applications.#", "1"),
 				resource.TestCheckResourceAttr("data.heist_applications.review", "applications.0.url", review.Url),
 				resource.TestCheckResourceAttr("data.heist_applications.review", "applications.0.requires_review", "true"),
@@ -235,22 +235,22 @@ data "heist_applications" "all" {}
 `,
 			Check: resource.ComposeAggregateTestCheckFunc(
 				resource.TestCheckResourceAttr("data.heist_application.boundary", "id", boundary.Id),
-				checkApplicationIDsSorted("data.heist_applications.all"),
+				checkIDsSorted("data.heist_applications.all", "applications"),
 			),
 		}},
 	})
 }
 
-// checkApplicationIDsSorted checks that a heist_applications data source lists
-// applications in ascending ID order, which also means each appears once.
-func checkApplicationIDsSorted(name string) resource.TestCheckFunc {
+// checkIDsSorted checks that a list data source's list attribute is in
+// ascending ID order, which also means each item appears once.
+func checkIDsSorted(name, list string) resource.TestCheckFunc {
 	return func(s *terraform.State) error {
 		attrs := s.RootModule().Resources[name].Primary.Attributes
-		n, _ := strconv.Atoi(attrs["applications.#"])
+		n, _ := strconv.Atoi(attrs[list+".#"])
 		for i := 1; i < n; i++ {
-			prev, id := attrs[fmt.Sprintf("applications.%d.id", i-1)], attrs[fmt.Sprintf("applications.%d.id", i)]
+			prev, id := attrs[fmt.Sprintf("%s.%d.id", list, i-1)], attrs[fmt.Sprintf("%s.%d.id", list, i)]
 			if prev >= id {
-				return fmt.Errorf("%s lists application %s after %s, not in ascending ID order", name, id, prev)
+				return fmt.Errorf("%s lists %s after %s, not in ascending ID order", name, id, prev)
 			}
 		}
 		return nil

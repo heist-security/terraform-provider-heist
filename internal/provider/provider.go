@@ -174,5 +174,6 @@ func (p *heistProvider) DataSources(context.Context) []func() datasource.DataSou
 		newCredentialDataSource,
 		newCredentialsDataSource,
 		newDomainDataSource,
+		newRoutesDataSource,
 	}
 }

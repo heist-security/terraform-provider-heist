@@ -37,6 +37,8 @@ type fakeAPI struct {
 	creds map[string]*fakeCredential
 	// domains are seeded by tests; the API has no endpoint to create one.
 	domains map[string]*fakeDomain
+	// routes are seeded by tests; Heist discovers them.
+	routes map[string]*fakeRoute
 	// docs holds application documentation by ID.
 	docs map[string]*heist.ApplicationDocumentation
 	// uploads holds documentation files PUT to signed upload URLs, by file
@@ -80,6 +82,7 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		rules:   map[string]*heist.ScopeRule{},
 		creds:   map[string]*fakeCredential{},
 		domains: map[string]*fakeDomain{},
+		routes:  map[string]*fakeRoute{},
 		docs:    map[string]*heist.ApplicationDocumentation{},
 		uploads: map[string][]byte{},
 		issued:  map[string]bool{},
@@ -105,6 +108,7 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("POST /credentials/{id}/password", f.setCredentialPassword)
 	mux.HandleFunc("POST /credentials/{id}/link", f.linkCredential)
 	mux.HandleFunc("POST /credentials/{id}/unlink", f.unlinkCredential)
+	mux.HandleFunc("GET /routes", f.listRoutes)
 	mux.HandleFunc("GET /domains", f.listDomains)
 	mux.HandleFunc("GET /domains/{id}", f.getDomain)
 	mux.HandleFunc("POST /domains/{id}/auto-include", f.updateDomainAutoInclude)
@@ -337,6 +341,53 @@ func (f *fakeAPI) listApplications(w http.ResponseWriter, r *http.Request) {
 		matches = append(matches, *app)
 	}
 	slices.SortFunc(matches, func(a, b heist.Application) int { return strings.Compare(a.Url, b.Url) })
+	start := min((page-1)*size, len(matches))
+	end := min(start+size, len(matches))
+	writeJSON(w, http.StatusOK, map[string]any{"items": matches[start:end], "page": page, "size": size, "total": len(matches)})
+}
+
+// fakeRoute is a discovered route and whether it is archived, which the
+// API's Route type does not include.
+type fakeRoute struct {
+	heist.Route
+	archived bool
+}
+
+// listRoutes filters routes like the API and returns one page, ordered by
+// URL. Severity filters match the route's highest finding severity.
+func (f *fakeAPI) listRoutes(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	page, size := 1, 25
+	if v := q.Get("page"); v != "" {
+		page, _ = strconv.Atoi(v)
+	}
+	if v := q.Get("size"); v != "" {
+		size, _ = strconv.Atoi(v)
+	}
+	if page < 1 || size < 1 || size > 100 {
+		writeError(w, http.StatusBadRequest, "invalid_page")
+		return
+	}
+	severity := func(route heist.Route) string {
+		if route.MaxFindingSeverity == nil {
+			return "NONE"
+		}
+		return string(*route.MaxFindingSeverity)
+	}
+	matches := []heist.Route{}
+	for _, route := range f.routes {
+		app := route.Application
+		if route.archived != (q.Get("archived") == "true") ||
+			q.Has("applicationId") && (app == nil || app.Id != q.Get("applicationId")) ||
+			q.Has("inScope") && (app == nil || strconv.FormatBool(app.InScope) != q.Get("inScope")) ||
+			q.Has("routeTypes") && !slices.Contains(q["routeTypes"], string(route.RouteType)) ||
+			q.Has("severityFilter") && !slices.Contains(q["severityFilter"], severity(route.Route)) ||
+			!strings.Contains(strings.ToLower(route.Url), strings.ToLower(q.Get("search"))) {
+			continue
+		}
+		matches = append(matches, route.Route)
+	}
+	slices.SortFunc(matches, func(a, b heist.Route) int { return strings.Compare(a.Url, b.Url) })
 	start := min((page-1)*size, len(matches))
 	end := min(start+size, len(matches))
 	writeJSON(w, http.StatusOK, map[string]any{"items": matches[start:end], "page": page, "size": size, "total": len(matches)})

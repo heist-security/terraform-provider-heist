@@ -41,19 +41,24 @@ func parseID(id string, diags *diag.Diagnostics) (uuid.UUID, bool) {
 }
 
 // allApplications yields every application matching params once, in the
-// largest pages the API returns. The list is paged by offset, so an
-// application added while paging can repeat the last one of a page.
+// largest pages the API returns.
 func allApplications(ctx context.Context, client *heist.ClientWithResponses, params heist.ListApplicationsParams) iter.Seq2[heist.Application, error] {
-	return func(yield func(heist.Application, error) bool) {
-		size := 100
-		params.Size = &size
+	size := 100
+	params.Size = &size
+	return uniqueByID(client.AllApplications(ctx, params), func(app heist.Application) string { return app.Id })
+}
+
+// uniqueByID yields each item of a paged list once. Lists are paged by
+// offset, so an item added while paging can repeat the last one of a page.
+func uniqueByID[T any](items iter.Seq2[T, error], id func(T) string) iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
 		seen := map[string]bool{}
-		for app, err := range client.AllApplications(ctx, params) {
-			if err == nil && seen[app.Id] {
+		for item, err := range items {
+			if err == nil && seen[id(item)] {
 				continue
 			}
-			seen[app.Id] = true
-			if !yield(app, err) {
+			seen[id(item)] = true
+			if !yield(item, err) {
 				return
 			}
 		}
