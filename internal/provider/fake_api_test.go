@@ -34,6 +34,8 @@ type fakeAPI struct {
 	apps  map[string]*heist.Application
 	rules map[string]*heist.ScopeRule
 	creds map[string]*fakeCredential
+	// domains are seeded by tests; the API has no endpoint to create one.
+	domains map[string]*fakeDomain
 	// optionsCalls counts requests for a generated email or phone.
 	optionsCalls int
 	// passwordCalls and customCalls count in-place credential updates.
@@ -43,6 +45,10 @@ type fakeAPI struct {
 	scopeCalls int
 	// linkCalls counts credential link, unlink and reorder requests.
 	linkCalls int
+	// challengeRequests counts requests to issue a verification challenge.
+	challengeRequests int
+	// autoIncludeCalls counts domain auto-include updates.
+	autoIncludeCalls int
 	// failScope makes scope updates return a server error.
 	failScope bool
 	// issued holds unused access tokens from the token endpoint. Each is
@@ -61,10 +67,11 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	t.Helper()
 	clearCredentialEnv(t)
 	f := &fakeAPI{
-		apps:   map[string]*heist.Application{},
-		rules:  map[string]*heist.ScopeRule{},
-		creds:  map[string]*fakeCredential{},
-		issued: map[string]bool{},
+		apps:    map[string]*heist.Application{},
+		rules:   map[string]*heist.ScopeRule{},
+		creds:   map[string]*fakeCredential{},
+		domains: map[string]*fakeDomain{},
+		issued:  map[string]bool{},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /applications", f.createApplication)
@@ -84,6 +91,11 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("POST /credentials/{id}/password", f.setCredentialPassword)
 	mux.HandleFunc("POST /credentials/{id}/link", f.linkCredential)
 	mux.HandleFunc("POST /credentials/{id}/unlink", f.unlinkCredential)
+	mux.HandleFunc("GET /domains", f.listDomains)
+	mux.HandleFunc("GET /domains/{id}", f.getDomain)
+	mux.HandleFunc("POST /domains/{id}/auto-include", f.updateDomainAutoInclude)
+	mux.HandleFunc("GET /domains/{id}/verification-challenge", f.getVerificationChallenge)
+	mux.HandleFunc("POST /domains/{id}/verification-challenge", f.requestVerificationChallenge)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -451,6 +463,100 @@ func (f *fakeAPI) setCredentialPassword(w http.ResponseWriter, r *http.Request) 
 	f.passwordCalls++
 	c.setPassword(body.Password)
 	writeJSON(w, http.StatusOK, c.Credential)
+}
+
+// fakeDomain is a workspace domain with its verification token, which the
+// API never returns directly.
+type fakeDomain struct {
+	heist.Domain
+	token string
+}
+
+// addDomain seeds a domain, as Heist adds one when it first sees an
+// application on it, and returns its ID.
+func (f *fakeAPI) addDomain(name string, autoInclude bool) string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d := &fakeDomain{Domain: heist.Domain{
+		Id: uuid.NewString(), Domain: name, AutoInclude: autoInclude,
+		CreatedAt: "2026-11-23T00:00:00Z", UpdatedAt: "2026-11-23T00:00:00Z",
+	}}
+	f.domains[d.Id] = d
+	return d.Id
+}
+
+func (f *fakeAPI) listDomains(w http.ResponseWriter, _ *http.Request) {
+	domains := []heist.Domain{}
+	for _, d := range f.domains {
+		domains = append(domains, d.Domain)
+	}
+	writeJSON(w, http.StatusOK, domains)
+}
+
+func (f *fakeAPI) getDomain(w http.ResponseWriter, r *http.Request) {
+	d, ok := f.domains[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	writeJSON(w, http.StatusOK, d.Domain)
+}
+
+func (f *fakeAPI) updateDomainAutoInclude(w http.ResponseWriter, r *http.Request) {
+	d, ok := f.domains[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body heist.UpdateDomainAutoIncludeJSONBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	f.autoIncludeCalls++
+	d.AutoInclude = body.AutoInclude
+	writeJSON(w, http.StatusOK, d.Domain)
+}
+
+// getVerificationChallenge returns the issued challenge without issuing one,
+// or null when none has been issued.
+func (f *fakeAPI) getVerificationChallenge(w http.ResponseWriter, r *http.Request) {
+	d, ok := f.domains[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	if d.token == "" {
+		writeJSON(w, http.StatusOK, nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, d.challenge())
+}
+
+// requestVerificationChallenge issues a challenge, or returns the existing
+// one: like the service, the token never changes once issued.
+func (f *fakeAPI) requestVerificationChallenge(w http.ResponseWriter, r *http.Request) {
+	d, ok := f.domains[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	f.challengeRequests++
+	if d.token == "" {
+		d.token = uuid.NewString()
+	}
+	writeJSON(w, http.StatusOK, d.challenge())
+}
+
+func (d *fakeDomain) challenge() heist.DomainVerificationChallenge {
+	return heist.DomainVerificationChallenge{
+		DomainId:    d.Id,
+		Domain:      d.Domain.Domain,
+		RecordType:  "TXT",
+		RecordName:  "_challenge." + d.Domain.Domain,
+		RecordValue: d.token,
+		Verified:    d.Verified,
+	}
 }
 
 // token implements the OAuth 2.0 client_credentials grant with HTTP Basic
