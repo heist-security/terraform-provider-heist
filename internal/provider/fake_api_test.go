@@ -540,12 +540,6 @@ func (f *fakeAPI) updateCustomCredential(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	f.customCalls++
-	// Like the API, omitting secrets keeps all of them.
-	if body.Secrets == nil {
-		c.Instructions = body.Instructions
-		writeJSON(w, http.StatusOK, c.Credential)
-		return
-	}
 	secrets := map[string]string{}
 	names := []string{}
 	for _, s := range *body.Secrets {
