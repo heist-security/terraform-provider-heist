@@ -161,6 +161,7 @@ func (p *heistProvider) Resources(context.Context) []func() resource.Resource {
 		newScopeRuleResource,
 		newCredentialResource,
 		newApplicationCredentialsResource,
+		newApplicationDocumentationResource,
 		newDomainVerificationResource,
 		newDomainSettingsResource,
 	}

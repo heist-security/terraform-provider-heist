@@ -3,6 +3,7 @@ package provider
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"maps"
 	"math"
 	"net/http"
@@ -36,6 +37,14 @@ type fakeAPI struct {
 	creds map[string]*fakeCredential
 	// domains are seeded by tests; the API has no endpoint to create one.
 	domains map[string]*fakeDomain
+	// docs holds application documentation by ID.
+	docs map[string]*heist.ApplicationDocumentation
+	// uploads holds documentation files PUT to signed upload URLs, by file
+	// ID. A nil value is an upload URL that hasn't received a file.
+	uploads map[string][]byte
+	// documentationAdds counts added documentation, which starts a Heist
+	// processing workflow.
+	documentationAdds int
 	// optionsCalls counts requests for a generated email or phone.
 	optionsCalls int
 	// passwordCalls and customCalls count in-place credential updates.
@@ -71,6 +80,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		rules:   map[string]*heist.ScopeRule{},
 		creds:   map[string]*fakeCredential{},
 		domains: map[string]*fakeDomain{},
+		docs:    map[string]*heist.ApplicationDocumentation{},
+		uploads: map[string][]byte{},
 		issued:  map[string]bool{},
 	}
 	mux := http.NewServeMux()
@@ -79,6 +90,9 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("GET /applications/{id}", f.getApplication)
 	mux.HandleFunc("POST /applications/{id}/scope", f.updateApplicationScope)
 	mux.HandleFunc("POST /applications/{id}/credential-order", f.reorderCredentials)
+	mux.HandleFunc("POST /applications/documentation-upload", f.createDocumentationUploadURL)
+	mux.HandleFunc("POST /applications/{id}/documentation", f.addDocumentation)
+	mux.HandleFunc("DELETE /applications/{id}/documentation/{documentationId}", f.deleteDocumentation)
 	mux.HandleFunc("POST /scope/rules", f.createScopeRule)
 	mux.HandleFunc("GET /scope/rules/{id}", f.getScopeRule)
 	mux.HandleFunc("DELETE /scope/rules/{id}", f.deleteScopeRule)
@@ -102,6 +116,10 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		defer f.mu.Unlock()
 		if r.Method == http.MethodPost && r.URL.Path == "/oauth2/token" {
 			f.token(w, r)
+			return
+		}
+		if fileID, ok := strings.CutPrefix(r.URL.Path, "/storage/"); ok && r.Method == http.MethodPut {
+			f.storeUpload(w, r, fileID)
 			return
 		}
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -184,8 +202,103 @@ func (f *fakeAPI) getApplication(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 		return
 	}
-	// ApplicationDetail extends Application with fields the provider ignores.
-	writeJSON(w, http.StatusOK, app)
+	writeJSON(w, http.StatusOK, f.applicationDetail(app))
+}
+
+// applicationDetail returns the application with its documentation. The
+// other fields ApplicationDetail adds to Application are left out.
+func (f *fakeAPI) applicationDetail(app *heist.Application) any {
+	docs := []heist.ApplicationDocumentation{}
+	for _, doc := range f.docs {
+		if doc.ApplicationId == app.Id {
+			docs = append(docs, *doc)
+		}
+	}
+	return struct {
+		*heist.Application
+		Documentation []heist.ApplicationDocumentation `json:"documentation"`
+	}{app, docs}
+}
+
+func (f *fakeAPI) createDocumentationUploadURL(w http.ResponseWriter, r *http.Request) {
+	var body heist.CreateApplicationDocumentationUploadUrlJSONBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Filename == "" || body.ContentLength < 1 {
+		writeError(w, http.StatusBadRequest, "invalid")
+		return
+	}
+	fileID := uuid.NewString()
+	f.uploads[fileID] = nil
+	writeJSON(w, http.StatusOK, map[string]any{
+		"fileId":          fileID,
+		"uploadUrl":       f.url + "/storage/" + fileID,
+		"expiresAt":       "2026-11-23T01:00:00Z",
+		"requiredHeaders": []map[string]string{{"name": "Content-Type", "value": "application/octet-stream"}},
+	})
+}
+
+// storeUpload accepts a file PUT to a signed upload URL. Like storage, it
+// needs the required headers and not a Heist access token.
+func (f *fakeAPI) storeUpload(w http.ResponseWriter, r *http.Request, fileID string) {
+	content, ok := f.uploads[fileID]
+	if !ok || content != nil || r.Header.Get("Authorization") != "" ||
+		r.Header.Get("Content-Type") != "application/octet-stream" {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	f.uploads[fileID], _ = io.ReadAll(r.Body)
+	w.WriteHeader(http.StatusOK)
+}
+
+func (f *fakeAPI) addDocumentation(w http.ResponseWriter, r *http.Request) {
+	appID := r.PathValue("id")
+	if _, ok := f.apps[appID]; !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body heist.AddApplicationDocumentationJSONBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	switch body.DocumentationType {
+	case heist.AddApplicationDocumentationJSONBodyDocumentationTypeUrl:
+		if body.Url == nil || body.FileId != nil {
+			writeError(w, http.StatusBadRequest, "invalid")
+			return
+		}
+	case heist.AddApplicationDocumentationJSONBodyDocumentationTypeFile:
+		if body.FileId == nil || body.Url != nil || f.uploads[*body.FileId] == nil {
+			writeError(w, http.StatusBadRequest, "invalid")
+			return
+		}
+	default:
+		writeError(w, http.StatusBadRequest, "invalid")
+		return
+	}
+	f.documentationAdds++
+	doc := &heist.ApplicationDocumentation{
+		Id:                uuid.NewString(),
+		ApplicationId:     appID,
+		DocumentationType: heist.ApplicationDocumentationDocumentationType(body.DocumentationType),
+		Url:               body.Url,
+		Context:           body.Context,
+		Status:            heist.ApplicationDocumentationStatusPending,
+		CreatedAt:         "2026-11-23T00:00:00Z",
+		UpdatedAt:         "2026-11-23T00:00:00Z",
+	}
+	f.docs[doc.Id] = doc
+	writeJSON(w, http.StatusCreated, map[string]any{"documentation": doc, "workflowId": "workflow-" + doc.Id})
+}
+
+func (f *fakeAPI) deleteDocumentation(w http.ResponseWriter, r *http.Request) {
+	app, ok := f.apps[r.PathValue("id")]
+	doc, docOK := f.docs[r.PathValue("documentationId")]
+	if !ok || !docOK || doc.ApplicationId != app.Id {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	delete(f.docs, doc.Id)
+	writeJSON(w, http.StatusOK, f.applicationDetail(app))
 }
 
 // listApplications filters applications like the API and returns one page,
@@ -350,9 +463,9 @@ func (f *fakeAPI) createCredential(w http.ResponseWriter, r *http.Request) {
 		if body.Custom.Phone != nil {
 			phone = *body.Custom.Phone
 		}
-		h.Email, h.Phone = &body.Custom.Email, &phone
+		h.Email, h.Phone = body.Custom.Email, &phone
 		names := []string{}
-		for _, s := range body.Custom.Secrets {
+		for _, s := range *body.Custom.Secrets {
 			names = append(names, s.Name)
 			c.secrets[s.Name] = s.Value
 		}
@@ -429,7 +542,7 @@ func (f *fakeAPI) updateCustomCredential(w http.ResponseWriter, r *http.Request)
 	f.customCalls++
 	secrets := map[string]string{}
 	names := []string{}
-	for _, s := range body.Secrets {
+	for _, s := range *body.Secrets {
 		names = append(names, s.Name)
 		switch {
 		case s.Value != nil:

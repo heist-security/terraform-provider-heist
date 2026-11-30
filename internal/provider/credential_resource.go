@@ -594,21 +594,22 @@ func (r *credentialResource) createBody(ctx context.Context, plan, config creden
 	case plan.Custom != nil:
 		secrets, d := nameValues(ctx, config.Custom.Secrets)
 		diags.Append(d...)
-		body.Custom = &struct {
-			Email   string  `json:"email"`
-			Phone   *string `json:"phone"`
-			Secrets []struct {
-				Name  string `json:"name"`
-				Value string `json:"value"`
-			} `json:"secrets"`
-		}{Email: generatedEmail(plan.Custom.Email), Phone: knownStringPointer(plan.Custom.Phone)}
-		body.Custom.Secrets = make([]struct {
+		customSecrets := make([]struct {
 			Name  string `json:"name"`
 			Value string `json:"value"`
 		}, len(secrets))
 		for i, nv := range secrets {
-			body.Custom.Secrets[i].Name, body.Custom.Secrets[i].Value = nv.Name.ValueString(), nv.ValueWO.ValueString()
+			customSecrets[i].Name, customSecrets[i].Value = nv.Name.ValueString(), nv.ValueWO.ValueString()
 		}
+		email := generatedEmail(plan.Custom.Email)
+		body.Custom = &struct {
+			Email   *string `json:"email,omitempty"`
+			Phone   *string `json:"phone"`
+			Secrets *[]struct {
+				Name  string `json:"name"`
+				Value string `json:"value"`
+			} `json:"secrets,omitempty"`
+		}{Email: &email, Phone: knownStringPointer(plan.Custom.Phone), Secrets: &customSecrets}
 	case plan.StaticCookie != nil:
 		body.StaticCookie = &struct {
 			Name  string `json:"name"`
@@ -763,16 +764,17 @@ func customUpdate(ctx context.Context, plan, state, config credentialModel, rese
 	body = heist.UpdateCustomCredentialJSONRequestBody{
 		Instructions: plan.Instructions.ValueStringPointer(),
 	}
-	body.Secrets = make([]struct {
+	bodySecrets := make([]struct {
 		Name  string  `json:"name"`
 		Value *string `json:"value"`
 	}, len(secrets))
 	for i, s := range secrets {
-		body.Secrets[i].Name = s.Name.ValueString()
+		bodySecrets[i].Name = s.Name.ValueString()
 		if resendSecrets || !storedNames[s.Name.ValueString()] {
-			body.Secrets[i].Value = s.ValueWO.ValueStringPointer()
+			bodySecrets[i].Value = s.ValueWO.ValueStringPointer()
 		}
 	}
+	body.Secrets = &bodySecrets
 	send = resendSecrets ||
 		!plan.Instructions.Equal(state.Instructions) ||
 		!plan.Custom.Secrets.Equal(state.Custom.Secrets)
