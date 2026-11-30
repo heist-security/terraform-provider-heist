@@ -82,7 +82,9 @@ func (r *applicationDocumentationResource) Schema(_ context.Context, _ resource.
 			},
 			"file": schema.StringAttribute{
 				Description: "Path to a local JSON or YAML documentation file to upload. Terraform hashes the file " +
-					"when planning and replaces the documentation when its content changes. Changing only the path " +
+					"when planning, so it must exist before `terraform plan`; a file created in the same apply, for " +
+					"example by `local_file`, can't be used. Terraform replaces the documentation when the file's " +
+					"content changes. Changing only the path " +
 					"updates state without uploading again. Exactly one of `url` and `file` is required.",
 				Optional:   true,
 				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
