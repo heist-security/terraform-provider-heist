@@ -13,7 +13,11 @@ services beyond the published OpenAPI contract.
 - Code must not depend on private Heist packages or repositories.
 - Add a resource only when the pinned contract has the endpoints to create,
   read and remove or undo it. A missing operation is an API/SDK prerequisite;
-  don't work around it.
+  don't work around it. Exception: if Heist keeps the object permanently by
+  design, so no operation could remove or undo it (for example a domain's
+  verification challenge), destroy may only remove it from state. Say so in
+  the resource description. This doesn't cover objects an existing operation
+  could undo.
 - Keep imperative actions (signup, pentests, retests, DNS verification
   checks, reports) out of resources.
 - Mark secret inputs `Sensitive`. Reads and imports use safe metadata and never
