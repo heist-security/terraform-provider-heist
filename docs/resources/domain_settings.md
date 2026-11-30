@@ -3,12 +3,12 @@
 page_title: "heist_domain_settings Resource - heist"
 subcategory: ""
 description: |-
-  Settings of an existing workspace domain. Heist sets a domain's initial settings when it adds the domain, so there is no default to restore: destroying this resource only removes it from Terraform state and leaves the settings unchanged in Heist.
+  Settings of an existing workspace domain. Destroying this resource sets auto_include to false, whatever its value before Terraform managed it, so applications Heist discovers on the domain later need review.
 ---
 
 # heist_domain_settings (Resource)
 
-Settings of an existing workspace domain. Heist sets a domain's initial settings when it adds the domain, so there is no default to restore: destroying this resource only removes it from Terraform state and leaves the settings unchanged in Heist.
+Settings of an existing workspace domain. Destroying this resource sets `auto_include` to false, whatever its value before Terraform managed it, so applications Heist discovers on the domain later need review.
 
 ## Example Usage
 

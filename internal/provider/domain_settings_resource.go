@@ -37,9 +37,9 @@ func (r *domainSettingsResource) Metadata(_ context.Context, req resource.Metada
 
 func (r *domainSettingsResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Settings of an existing workspace domain. Heist sets a domain's initial settings when it adds " +
-			"the domain, so there is no default to restore: destroying this resource only removes it from Terraform " +
-			"state and leaves the settings unchanged in Heist.",
+		Description: "Settings of an existing workspace domain. Destroying this resource sets `auto_include` to " +
+			"false, whatever its value before Terraform managed it, so applications Heist discovers on the domain " +
+			"later need review.",
 		Attributes: map[string]schema.Attribute{
 			"domain_id": schema.StringAttribute{
 				Description:   "ID of an existing workspace domain. Changing it replaces the resource.",
@@ -125,8 +125,21 @@ func (r *domainSettingsResource) Read(ctx context.Context, req resource.ReadRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
-// Delete only removes the resource from state; see the schema description.
-func (r *domainSettingsResource) Delete(context.Context, resource.DeleteRequest, *resource.DeleteResponse) {
+// Delete turns auto_include off, so later discoveries need review.
+func (r *domainSettingsResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state domainSettingsModel
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	id, ok := parseID(state.DomainID.ValueString(), &resp.Diagnostics)
+	if !ok {
+		return
+	}
+	_, err := r.client.UpdateDomainAutoIncludeWithResponse(ctx, id, heist.UpdateDomainAutoIncludeJSONRequestBody{AutoInclude: false})
+	if err != nil && !heist.IsNotFound(err) {
+		resp.Diagnostics.AddError("Unable to turn off domain auto-include", err.Error())
+	}
 }
 
 func (r *domainSettingsResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

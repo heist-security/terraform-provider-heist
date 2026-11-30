@@ -72,8 +72,8 @@ resource "heist_domain_settings" "test" {
 				ImportStateVerifyIdentifierAttribute: "domain_id",
 			},
 		},
-		// Destroy leaves the setting as it is.
-		CheckDestroy: api.checkAutoInclude(id, true, 3),
+		// Destroy turns auto-include off.
+		CheckDestroy: api.checkAutoInclude(id, false, 4),
 	})
 }
 
