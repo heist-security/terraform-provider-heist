@@ -2,6 +2,7 @@ package provider
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -107,6 +108,40 @@ resource "heist_application_git_repository" "test" {
 		},
 		// Destroy unlinks the repository.
 		CheckDestroy: api.checkGitRepository(app.Id, "", "", "", 4, 1),
+	})
+}
+
+// Project is only valid, and required, for Azure DevOps. Both mistakes are
+// caught at plan time, before linking enrolls anything in code review.
+func TestApplicationGitRepositoryResourceProject(t *testing.T) {
+	api := newFakeAPI(t)
+	app := api.addApplication(heist.Application{Url: "https://app.example.com/"})
+	config := func(provider, extra string) string {
+		return api.providerConfig() + fmt.Sprintf(`
+resource "heist_application_git_repository" "test" {
+  application_id = %q
+  git_provider   = %q
+  owner          = "acme"
+  name           = "web"
+  %s
+}
+`, app.Id, provider, extra)
+	}
+
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testProviderFactories(),
+		Steps: []resource.TestStep{
+			{
+				Config:      config("bitbucket", `project = "core"`),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`Unexpected project`),
+			},
+			{
+				Config:      config("azure_devops", ""),
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`Missing project`),
+			},
+		},
 	})
 }
 

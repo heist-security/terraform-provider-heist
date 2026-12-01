@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -18,8 +19,9 @@ import (
 )
 
 var (
-	_ resource.ResourceWithConfigure   = (*applicationGitRepositoryResource)(nil)
-	_ resource.ResourceWithImportState = (*applicationGitRepositoryResource)(nil)
+	_ resource.ResourceWithConfigure      = (*applicationGitRepositoryResource)(nil)
+	_ resource.ResourceWithImportState    = (*applicationGitRepositoryResource)(nil)
+	_ resource.ResourceWithValidateConfig = (*applicationGitRepositoryResource)(nil)
 )
 
 func newApplicationGitRepositoryResource() resource.Resource {
@@ -75,9 +77,10 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 				Validators:  nonEmpty,
 			},
 			"project": schema.StringAttribute{
-				Description: "Project containing the repository. Required for Azure DevOps. Matched ignoring case.",
-				Optional:    true,
-				Validators:  nonEmpty,
+				Description: "Azure DevOps project containing the repository. Required for `azure_devops` and not allowed for other " +
+					"providers. Matched ignoring case.",
+				Optional:   true,
+				Validators: nonEmpty,
 			},
 			"name": schema.StringAttribute{
 				Description: "Repository name. Matched ignoring case.",
@@ -102,6 +105,26 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 
 func (r *applicationGitRepositoryResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	r.client = clientFrom(req.ProviderData, &resp.Diagnostics)
+}
+
+// ValidateConfig requires project for Azure DevOps and rejects it for other
+// providers, before linking enrolls the repository in code review.
+func (r *applicationGitRepositoryResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var provider, project types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("git_provider"), &provider)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("project"), &project)...)
+	if resp.Diagnostics.HasError() || provider.IsUnknown() || provider.IsNull() || project.IsUnknown() {
+		return
+	}
+	azure := provider.ValueString() == string(heist.AttachApplicationGitRepositoryJSONBodyProviderAzureDevops)
+	switch {
+	case azure && project.IsNull():
+		resp.Diagnostics.AddAttributeError(path.Root("project"), "Missing project",
+			"An azure_devops repository needs its project.")
+	case !azure && !project.IsNull():
+		resp.Diagnostics.AddAttributeError(path.Root("project"), "Unexpected project",
+			fmt.Sprintf("Only azure_devops repositories have a project; remove it for %s.", provider.ValueString()))
+	}
 }
 
 func (r *applicationGitRepositoryResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
