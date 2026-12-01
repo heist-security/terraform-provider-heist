@@ -53,8 +53,8 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 			"application has one linked repository, so changing the repository, `default_branch` or `sub_path` " +
 			"updates the link in place. The repository must be visible through a connected git provider. Linking " +
 			"enrolls it in code review and switches the workspace to whitebox testing unless it runs combined " +
-			"testing. Destroying this resource unlinks the repository but leaves it enrolled in code review; manage " +
-			"enrollment where you manage code review.",
+			"testing. Destroying this resource or switching to another repository unlinks the previous repository " +
+			"but leaves it enrolled in code review; manage enrollment where you manage code review.",
 		Attributes: map[string]schema.Attribute{
 			"application_id": schema.StringAttribute{
 				Description:   "Application ID. Changing it replaces the resource.",
