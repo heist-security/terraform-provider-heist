@@ -43,7 +43,7 @@ type fakeAPI struct {
 	// ID. A nil value is an upload URL that hasn't received a file.
 	uploads map[string][]byte
 	// repos are the repositories visible through connected git providers,
-	// seeded by tests with their canonical casing and default branch.
+	// seeded by tests with their default branch.
 	repos []fakeRepository
 	// gitAttachCalls counts repository links, which enroll the repository in
 	// code review; gitDetachCalls counts unlinks.
@@ -233,9 +233,8 @@ type fakeRepository struct {
 	provider, owner, project, name, defaultBranch string
 }
 
-// attachGitRepository links a connected repository, matched ignoring case
-// like the API, and stores its canonical owner and name and its default
-// branch unless the request names one.
+// attachGitRepository links a connected repository, matched exactly like
+// the API, and stores its default branch unless the request names one.
 func (f *fakeAPI) attachGitRepository(w http.ResponseWriter, r *http.Request) {
 	app, ok := f.apps[r.PathValue("id")]
 	if !ok {
@@ -248,8 +247,8 @@ func (f *fakeAPI) attachGitRepository(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	i := slices.IndexFunc(f.repos, func(repo fakeRepository) bool {
-		return repo.provider == string(body.Provider) && strings.EqualFold(repo.owner, body.Owner) &&
-			strings.EqualFold(repo.project, ptrValue(body.Project)) && strings.EqualFold(repo.name, body.Name)
+		return repo.provider == string(body.Provider) && repo.owner == body.Owner &&
+			repo.project == ptrValue(body.Project) && repo.name == body.Name
 	})
 	if i < 0 {
 		writeError(w, http.StatusBadRequest, "repository_not_found")

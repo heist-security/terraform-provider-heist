@@ -20,13 +20,12 @@ func TestApplicationGitRepositoryResource(t *testing.T) {
 		{provider: "github", owner: "Acme", name: "Web", defaultBranch: "main"},
 		{provider: "github", owner: "Acme", name: "Platform", defaultBranch: "develop"},
 	}
-	// Owner and name use different casing from the API's on purpose.
 	config := func(name, extra string) string {
 		return api.providerConfig() + fmt.Sprintf(`
 resource "heist_application_git_repository" "test" {
   application_id = %q
   git_provider   = "github"
-  owner          = "acme"
+  owner          = "Acme"
   name           = %q
   %s
 }
@@ -38,10 +37,10 @@ resource "heist_application_git_repository" "test" {
 		Steps: []resource.TestStep{
 			{
 				// The API's default branch fills in an unset default_branch.
-				Config: config("web", ""),
+				Config: config("Web", ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(gitRepositoryName, "owner", "acme"),
-					resource.TestCheckResourceAttr(gitRepositoryName, "name", "web"),
+					resource.TestCheckResourceAttr(gitRepositoryName, "owner", "Acme"),
+					resource.TestCheckResourceAttr(gitRepositoryName, "name", "Web"),
 					resource.TestCheckResourceAttr(gitRepositoryName, "default_branch", "main"),
 					resource.TestCheckNoResourceAttr(gitRepositoryName, "project"),
 					resource.TestCheckNoResourceAttr(gitRepositoryName, "sub_path"),
@@ -49,8 +48,8 @@ resource "heist_application_git_repository" "test" {
 				),
 			},
 			{
-				// Canonical casing and the stored branch converge without linking again.
-				Config: config("web", ""),
+				// The stored branch converges without linking again.
+				Config: config("Web", ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
@@ -58,20 +57,20 @@ resource "heist_application_git_repository" "test" {
 			},
 			{
 				// Another repository replaces the link in place and reads its default branch.
-				Config: config("platform", ""),
+				Config: config("Platform", ""),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(gitRepositoryName, plancheck.ResourceActionUpdate),
 					},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(gitRepositoryName, "name", "platform"),
+					resource.TestCheckResourceAttr(gitRepositoryName, "name", "Platform"),
 					resource.TestCheckResourceAttr(gitRepositoryName, "default_branch", "develop"),
 					api.checkGitRepository(app.Id, "Platform", "develop", "", 2, 0),
 				),
 			},
 			{
-				Config: config("platform", `sub_path = "services/api"
+				Config: config("Platform", `sub_path = "services/api"
   default_branch = "release"`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -87,7 +86,7 @@ resource "heist_application_git_repository" "test" {
 			{
 				// A link removed outside Terraform is made again.
 				PreConfig: func() { api.unlinkGitRepository(app.Id) },
-				Config: config("platform", `sub_path = "services/api"
+				Config: config("Platform", `sub_path = "services/api"
   default_branch = "release"`),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
@@ -102,8 +101,6 @@ resource "heist_application_git_repository" "test" {
 				ImportStateVerify:                    true,
 				ImportStateId:                        app.Id,
 				ImportStateVerifyIdentifierAttribute: "application_id",
-				// Import reads the API's canonical casing.
-				ImportStateVerifyIgnore: []string{"owner", "name"},
 			},
 		},
 		// Destroy unlinks the repository.

@@ -3,7 +3,6 @@ package provider
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -72,18 +71,18 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 				)},
 			},
 			"owner": schema.StringAttribute{
-				Description: "Repository owner, such as the organization or workspace. Matched ignoring case.",
+				Description: "Repository owner, such as the organization or workspace, cased as the git provider lists it.",
 				Required:    true,
 				Validators:  nonEmpty,
 			},
 			"project": schema.StringAttribute{
 				Description: "Azure DevOps project containing the repository. Required for `azure_devops` and not allowed for other " +
-					"providers. Matched ignoring case.",
+					"providers. Cased as the git provider lists it.",
 				Optional:   true,
 				Validators: nonEmpty,
 			},
 			"name": schema.StringAttribute{
-				Description: "Repository name. Matched ignoring case.",
+				Description: "Repository name, cased as the git provider lists it.",
 				Required:    true,
 				Validators:  nonEmpty,
 			},
@@ -206,28 +205,19 @@ func (r *applicationGitRepositoryResource) Read(ctx context.Context, req resourc
 }
 
 // linkedRepository sets m to the application's linked repository and
-// reports whether it has one. Owner, project and name keep m's casing when
-// they match the API's ignoring case, as the API matches them.
+// reports whether it has one.
 func linkedRepository(m *applicationGitRepositoryModel, app heist.ApplicationDetail) bool {
 	repo := app.GitRepository
 	if repo == nil {
 		return false
 	}
 	m.GitProvider = types.StringValue(string(repo.Provider))
-	m.Owner = keepCase(m.Owner, types.StringValue(repo.Owner))
-	m.Project = keepCase(m.Project, types.StringPointerValue(repo.Project))
-	m.Name = keepCase(m.Name, types.StringValue(repo.Name))
+	m.Owner = types.StringValue(repo.Owner)
+	m.Project = types.StringPointerValue(repo.Project)
+	m.Name = types.StringValue(repo.Name)
 	m.DefaultBranch = types.StringValue(repo.DefaultBranch)
 	m.SubPath = types.StringPointerValue(app.GitSubPath)
 	return true
-}
-
-// keepCase returns prior when it equals current ignoring case, else current.
-func keepCase(prior, current types.String) types.String {
-	if prior.IsNull() == current.IsNull() && strings.EqualFold(prior.ValueString(), current.ValueString()) {
-		return prior
-	}
-	return current
 }
 
 // knownPointer returns nil for a null or unknown value.
