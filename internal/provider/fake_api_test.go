@@ -42,6 +42,13 @@ type fakeAPI struct {
 	// uploads holds documentation files PUT to signed upload URLs, by file
 	// ID. A nil value is an upload URL that hasn't received a file.
 	uploads map[string][]byte
+	// repos are the repositories visible through connected git providers,
+	// seeded by tests with their canonical casing and default branch.
+	repos []fakeRepository
+	// gitAttachCalls counts repository links, which enroll the repository in
+	// code review; gitDetachCalls counts unlinks.
+	gitAttachCalls int
+	gitDetachCalls int
 	// documentationAdds counts added documentation, which starts a Heist
 	// processing workflow.
 	documentationAdds int
@@ -90,6 +97,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("GET /applications/{id}", f.getApplication)
 	mux.HandleFunc("POST /applications/{id}/scope", f.updateApplicationScope)
 	mux.HandleFunc("POST /applications/{id}/credential-order", f.reorderCredentials)
+	mux.HandleFunc("POST /applications/{id}/git-repository", f.attachGitRepository)
+	mux.HandleFunc("DELETE /applications/{id}/git-repository", f.detachGitRepository)
 	mux.HandleFunc("POST /applications/documentation-upload", f.createDocumentationUploadURL)
 	mux.HandleFunc("POST /applications/{id}/documentation", f.addDocumentation)
 	mux.HandleFunc("DELETE /applications/{id}/documentation/{documentationId}", f.deleteDocumentation)
@@ -218,6 +227,78 @@ func (f *fakeAPI) applicationDetail(app *heist.Application) any {
 		*heist.Application
 		Documentation []heist.ApplicationDocumentation `json:"documentation"`
 	}{app, docs}
+}
+
+type fakeRepository struct {
+	provider, owner, project, name, defaultBranch string
+}
+
+// attachGitRepository links a connected repository, matched ignoring case
+// like the API, and stores its canonical owner and name and its default
+// branch unless the request names one.
+func (f *fakeAPI) attachGitRepository(w http.ResponseWriter, r *http.Request) {
+	app, ok := f.apps[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body heist.AttachApplicationGitRepositoryJSONBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || (body.DefaultBranch != nil && *body.DefaultBranch == "") {
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	i := slices.IndexFunc(f.repos, func(repo fakeRepository) bool {
+		return repo.provider == string(body.Provider) && strings.EqualFold(repo.owner, body.Owner) &&
+			strings.EqualFold(repo.project, ptrValue(body.Project)) && strings.EqualFold(repo.name, body.Name)
+	})
+	if i < 0 {
+		writeError(w, http.StatusBadRequest, "repository_not_found")
+		return
+	}
+	repo := f.repos[i]
+	branch := repo.defaultBranch
+	if body.DefaultBranch != nil {
+		branch = *body.DefaultBranch
+	}
+	var project *string
+	if repo.project != "" {
+		project = &repo.project
+	}
+	f.gitAttachCalls++
+	f.setGitRepository(app, map[string]any{
+		"id": "repo-" + repo.name, "provider": repo.provider, "owner": repo.owner, "project": project,
+		"name": repo.name, "defaultBranch": branch, "createdAt": "2026-12-01T00:00:00Z",
+		"updatedAt": "2026-12-01T00:00:00Z", "lastAnalyzedAt": nil,
+	}, body.SubPath)
+	writeJSON(w, http.StatusOK, f.applicationDetail(app))
+}
+
+func (f *fakeAPI) detachGitRepository(w http.ResponseWriter, r *http.Request) {
+	app, ok := f.apps[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	f.gitDetachCalls++
+	f.setGitRepository(app, nil, nil)
+	writeJSON(w, http.StatusOK, f.applicationDetail(app))
+}
+
+// setGitRepository sets the application's repository link. The SDK models
+// the repository as an anonymous struct, so it is set from JSON.
+func (f *fakeAPI) setGitRepository(app *heist.Application, repo map[string]any, subPath *string) {
+	data, _ := json.Marshal(map[string]any{"gitRepository": repo, "gitSubPath": subPath})
+	app.GitRepository, app.GitSubPath = nil, nil
+	if err := json.Unmarshal(data, app); err != nil {
+		panic(err)
+	}
+}
+
+func ptrValue(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func (f *fakeAPI) createDocumentationUploadURL(w http.ResponseWriter, r *http.Request) {

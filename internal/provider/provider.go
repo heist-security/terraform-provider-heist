@@ -162,6 +162,7 @@ func (p *heistProvider) Resources(context.Context) []func() resource.Resource {
 		newCredentialResource,
 		newApplicationCredentialsResource,
 		newApplicationDocumentationResource,
+		newApplicationGitRepositoryResource,
 		newDomainVerificationResource,
 		newDomainSettingsResource,
 	}
