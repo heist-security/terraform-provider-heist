@@ -3,12 +3,12 @@
 page_title: "heist_application_git_repository Resource - heist"
 subcategory: ""
 description: |-
-  The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository or sub_path updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource unlinks the repository but leaves it enrolled in code review; manage enrollment where you manage code review.
+  The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository, default_branch or sub_path updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource unlinks the repository but leaves it enrolled in code review; manage enrollment where you manage code review.
 ---
 
 # heist_application_git_repository (Resource)
 
-The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository or `sub_path` updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource unlinks the repository but leaves it enrolled in code review; manage enrollment where you manage code review.
+The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository, `default_branch` or `sub_path` updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource unlinks the repository but leaves it enrolled in code review; manage enrollment where you manage code review.
 
 ## Example Usage
 
@@ -35,7 +35,7 @@ resource "heist_application_git_repository" "app" {
 
 ### Optional
 
-- `default_branch` (String) Branch Heist analyzes. When unset, Heist uses the repository's default branch each time the link changes.
+- `default_branch` (String) Branch Heist analyzes. When unset, Heist uses the repository's default branch each time the link changes. Removing a configured branch keeps it until the link next changes.
 - `project` (String) Project containing the repository. Required for Azure DevOps. Matched ignoring case.
 - `sub_path` (String) Folder of a monorepo that holds the application's code. Unset for the whole repository.
 

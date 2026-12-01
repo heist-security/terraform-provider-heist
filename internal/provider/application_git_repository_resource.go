@@ -48,10 +48,11 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 	nonEmpty := []validator.String{stringvalidator.LengthAtLeast(1)}
 	resp.Schema = schema.Schema{
 		Description: "The git repository linked to an application, which tells Heist which code belongs to it. An " +
-			"application has one linked repository, so changing the repository or `sub_path` updates the link in " +
-			"place. The repository must be visible through a connected git provider. Linking enrolls it in code " +
-			"review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource unlinks the repository but leaves it enrolled in code " +
-			"review; manage enrollment where you manage code review.",
+			"application has one linked repository, so changing the repository, `default_branch` or `sub_path` " +
+			"updates the link in place. The repository must be visible through a connected git provider. Linking " +
+			"enrolls it in code review and switches the workspace to whitebox testing unless it runs combined " +
+			"testing. Destroying this resource unlinks the repository but leaves it enrolled in code review; manage " +
+			"enrollment where you manage code review.",
 		Attributes: map[string]schema.Attribute{
 			"application_id": schema.StringAttribute{
 				Description:   "Application ID. Changing it replaces the resource.",
@@ -85,7 +86,7 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 			},
 			"default_branch": schema.StringAttribute{
 				Description: "Branch Heist analyzes. When unset, Heist uses the repository's default branch each time " +
-					"the link changes.",
+					"the link changes. Removing a configured branch keeps it until the link next changes.",
 				Optional:   true,
 				Computed:   true,
 				Validators: nonEmpty,
