@@ -87,8 +87,11 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 				Validators:  nonEmpty,
 			},
 			"default_branch": schema.StringAttribute{
-				Description: "Branch Heist analyzes. When unset, Heist uses the repository's default branch each time " +
-					"the link changes. Removing a configured branch keeps it until the link next changes.",
+				Description: "Branch Heist analyzes. Heist keeps one branch per repository in the workspace, shared by " +
+					"code review and every application linked to the repository, so applications that set different " +
+					"branches for the same repository overwrite each other. When unset, Heist uses the repository's " +
+					"default branch each time the link changes. Removing a configured branch keeps it until the link " +
+					"next changes.",
 				Optional:   true,
 				Computed:   true,
 				Validators: nonEmpty,

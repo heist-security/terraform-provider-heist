@@ -35,7 +35,7 @@ resource "heist_application_git_repository" "app" {
 
 ### Optional
 
-- `default_branch` (String) Branch Heist analyzes. When unset, Heist uses the repository's default branch each time the link changes. Removing a configured branch keeps it until the link next changes.
+- `default_branch` (String) Branch Heist analyzes. Heist keeps one branch per repository in the workspace, shared by code review and every application linked to the repository, so applications that set different branches for the same repository overwrite each other. When unset, Heist uses the repository's default branch each time the link changes. Removing a configured branch keeps it until the link next changes.
 - `project` (String) Azure DevOps project containing the repository. Required for `azure_devops` and not allowed for other providers. Cased as the git provider lists it.
 - `sub_path` (String) Folder of a monorepo that holds the application's code. Unset for the whole repository.
 
