@@ -100,12 +100,33 @@ a byte-for-byte copy of the published contract that SDK release was generated
 from. `api/openapi.lock.json` records its version, source URL and SHA-256. A
 test checks them against the file and the SDK's `heist.APIVersion`.
 
-To adopt a new SDK release, update `go.mod`, then copy `api/openapi.json` and
-`api/openapi.lock.json` from that heist-go tag.
+A scheduled workflow adopts each new SDK release: `scripts/bump-sdk.sh`
+updates `go.mod` to the newest published heist-go release and copies its
+`api/openapi.json` and `api/openapi.lock.json` with `scripts/sync-contract.sh`.
+The workflow opens a PR with the result, which merges when checks pass.
+Renovate leaves heist-go alone, because it can't copy the contract.
+
+To adopt a release by hand, run the same script (it needs `gh` logged in), or
+pick a version yourself:
+
+```sh
+go get github.com/heist-security/heist-go@v0.10.0
+go mod tidy
+scripts/sync-contract.sh
+```
 
 ### Releases
 
-Run the **Release** workflow from `main` with a version such as `v0.1.0`. After
-a reviewer approves the `release` environment, it signs the checksums, creates
-the tag and GitHub release, and the Terraform Registry picks up the new
-version. `scripts/build-release.sh` builds the assets.
+[release-please](https://github.com/googleapis/release-please) keeps a release
+PR open on `main` with the next version and changelog, taken from the
+Conventional Commit titles of merged PRs (`feat:` bumps the minor version and
+`fix:` the patch version while releases are `v0.x`). Merging that PR releases:
+the **Release** workflow creates the `vX.Y.Z` tag and a draft release, builds
+the assets with `scripts/build-release.sh`, signs the checksums in the
+`release` environment, records build provenance, uploads the assets and
+publishes the release. The Terraform Registry then picks up the new version.
+
+Don't push release tags by hand. Published tags and releases are immutable;
+fix mistakes with a new version. If the workflow fails after creating the
+draft, use **Re-run failed jobs**: a full re-run finds no new release and skips
+the build.
