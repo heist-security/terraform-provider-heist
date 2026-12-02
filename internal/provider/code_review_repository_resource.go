@@ -123,7 +123,9 @@ func (r *codeReviewRepositoryResource) Schema(_ context.Context, _ resource.Sche
 			"default_branch": schema.StringAttribute{
 				Description: "Branch Heist reviews. Heist keeps one branch per repository in the workspace, shared with " +
 					"every application linked to the repository, so setting a different `default_branch` on a " +
-					"`heist_application_git_repository` for the same repository overwrites this one. When unset, " +
+					"`heist_application_git_repository` for the same repository overwrites this one. A link without " +
+					"`default_branch` resets it to the repository's default branch each time the link changes, so set " +
+					"the same branch on both resources or only on the link. When unset, " +
 					"creating this resource keeps the branch of an existing enrollment, or else uses the " +
 					"repository's default branch. Removing a configured branch keeps it.",
 				Optional:      true,
