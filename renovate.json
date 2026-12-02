@@ -24,9 +24,16 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "A new SDK release usually targets a new API contract. Copy api/openapi.json and api/openapi.lock.json from the same heist-go tag before these PRs pass.",
+      "description": "A new SDK release usually targets a new API contract, so copy its api/openapi.json and api/openapi.lock.json in the same PR. Merge on green checks: the SDK release was already approved.",
       "matchPackageNames": ["github.com/heist-security/heist-go"],
-      "minimumReleaseAge": null
+      "minimumReleaseAge": null,
+      "automerge": true,
+      "postUpgradeTasks": {
+        "commands": ["scripts/sync-contract.sh"],
+        "fileFilters": ["api/openapi.json", "api/openapi.lock.json"],
+        "executionMode": "branch",
+        "installTools": { "golang": {} }
+      }
     },
     {
       "groupName": "github-actions",
