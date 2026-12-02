@@ -270,9 +270,9 @@ func (f *fakeAPI) attachGitRepository(w http.ResponseWriter, r *http.Request) {
 		branch = *body.DefaultBranch
 	}
 	f.gitAttachCalls++
-	enrolled := f.enroll(repo, &branch)
+	enrolled := f.enroll(repo, branch)
 	f.setGitRepository(app, map[string]any{
-		"id": enrolled.Id, "provider": repo.provider, "owner": repo.owner, "project": enrolled.Project,
+		"id": "repo-" + repo.name, "provider": repo.provider, "owner": repo.owner, "project": enrolled.Project,
 		"name": repo.name, "defaultBranch": branch, "createdAt": "2026-12-01T00:00:00Z",
 		"updatedAt": "2026-12-01T00:00:00Z", "lastAnalyzedAt": nil,
 	}, body.SubPath)
@@ -302,15 +302,16 @@ func (f *fakeAPI) connectedRepository(provider, owner, project, name string) (fa
 	return f.repos[i], true
 }
 
-// enroll enrolls the repository in code review, or updates the branch of
-// an existing enrollment, and returns the enrollment. A new enrollment
-// without a branch takes the repository's default branch.
-func (f *fakeAPI) enroll(repo fakeRepository, branch *string) *heist.CodeReviewRepository {
+// enroll enrolls the repository in code review on the branch, or sets the
+// branch of an existing enrollment and the applications linked to it, and
+// returns the enrollment.
+func (f *fakeAPI) enroll(repo fakeRepository, branch string) *heist.CodeReviewRepository {
 	for _, enrolled := range f.reviewRepos {
 		if string(enrolled.Provider) == repo.provider && enrolled.Owner == repo.owner &&
 			ptrValue(enrolled.Project) == repo.project && enrolled.Name == repo.name {
-			if branch != nil {
-				enrolled.DefaultBranch = *branch
+			enrolled.DefaultBranch = branch
+			for _, app := range f.linkedApplications(enrolled) {
+				app.GitRepository.DefaultBranch = branch
 			}
 			return enrolled
 		}
@@ -320,13 +321,10 @@ func (f *fakeAPI) enroll(repo fakeRepository, branch *string) *heist.CodeReviewR
 		Provider:      heist.CodeReviewRepositoryProvider(repo.provider),
 		Owner:         repo.owner,
 		Name:          repo.name,
-		DefaultBranch: repo.defaultBranch,
+		DefaultBranch: branch,
 	}
 	if repo.project != "" {
 		enrolled.Project = &repo.project
-	}
-	if branch != nil {
-		enrolled.DefaultBranch = *branch
 	}
 	enrolled.ReviewScope.Include, enrolled.ReviewScope.Exclude = []string{}, []string{}
 	f.reviewRepos[enrolled.Id] = enrolled
@@ -363,8 +361,14 @@ func (f *fakeAPI) addCodeReviewRepositories(w http.ResponseWriter, r *http.Reque
 	}
 	enrolled := []heist.CodeReviewRepository{}
 	for i, repo := range repos {
+		// Like linking, an omitted branch sets the repository's default
+		// branch, even on an existing enrollment.
+		branch := repo.defaultBranch
+		if body.Repositories[i].DefaultBranch != nil {
+			branch = *body.Repositories[i].DefaultBranch
+		}
 		f.reviewAdds++
-		enrolled = append(enrolled, *f.enroll(repo, body.Repositories[i].DefaultBranch))
+		enrolled = append(enrolled, *f.enroll(repo, branch))
 	}
 	writeJSON(w, http.StatusOK, enrolled)
 }
@@ -407,12 +411,24 @@ func (f *fakeAPI) removeCodeReviewRepository(w http.ResponseWriter, r *http.Requ
 	}
 	f.reviewRemoves++
 	delete(f.reviewRepos, repo.Id)
-	for _, app := range f.apps {
-		if app.GitRepository != nil && app.GitRepository.Id == repo.Id {
-			f.setGitRepository(app, nil, nil)
-		}
+	for _, app := range f.linkedApplications(repo) {
+		f.setGitRepository(app, nil, nil)
 	}
 	writeJSON(w, http.StatusOK, repo)
+}
+
+// linkedApplications returns the applications linked to the enrolled
+// repository, matched by repository rather than ID, since the contract
+// doesn't relate the link's ID to the enrollment's.
+func (f *fakeAPI) linkedApplications(enrolled *heist.CodeReviewRepository) []*heist.Application {
+	var apps []*heist.Application
+	for _, app := range f.apps {
+		if linked := app.GitRepository; linked != nil && string(linked.Provider) == string(enrolled.Provider) &&
+			linked.Owner == enrolled.Owner && ptrValue(linked.Project) == ptrValue(enrolled.Project) && linked.Name == enrolled.Name {
+			apps = append(apps, app)
+		}
+	}
+	return apps
 }
 
 // setGitRepository sets the application's repository link. The SDK models

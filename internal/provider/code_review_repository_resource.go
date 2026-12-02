@@ -124,8 +124,9 @@ func (r *codeReviewRepositoryResource) Schema(_ context.Context, _ resource.Sche
 				Description: "Branch Heist reviews. Heist keeps one branch per repository in the workspace, shared with " +
 					"every application linked to the repository, so setting a different `default_branch` on a " +
 					"`heist_application_git_repository` for the same repository overwrites this one. When unset, " +
-					"Heist uses the repository's default branch, or keeps the branch of an existing enrollment. " +
-					"Removing a configured branch keeps it.",
+					"Heist uses the repository's default branch, even when creating this resource adopts an " +
+					"existing enrollment; set it to keep a branch chosen elsewhere. Removing a configured branch " +
+					"keeps it.",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},

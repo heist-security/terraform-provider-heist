@@ -103,13 +103,13 @@ func TestCodeReviewRepositoryResourceAdoptsLinkedRepository(t *testing.T) {
 	api := newFakeAPI(t)
 	app := api.addApplication(heist.Application{Url: "https://app.example.com/"})
 	api.repos = []fakeRepository{{provider: "github", owner: "Acme", name: "Web", defaultBranch: "main"}}
-	var linkedID string
 	link := fmt.Sprintf(`
 resource "heist_application_git_repository" "test" {
   application_id = %q
   git_provider   = "github"
   owner          = "Acme"
   name           = "Web"
+  default_branch = "release"
 }
 `, app.Id)
 
@@ -121,18 +121,27 @@ resource "heist_application_git_repository" "test" {
 				Check: func(*terraform.State) error {
 					api.mu.Lock()
 					defer api.mu.Unlock()
-					linkedID = api.apps[app.Id].GitRepository.Id
 					// Give the enrollment a scope the configuration below clears.
-					api.reviewRepos[linkedID].ReviewScope.Exclude = []string{"old/"}
+					for _, repo := range api.reviewRepos {
+						repo.ReviewScope.Exclude = []string{"old/"}
+					}
 					return nil
 				},
 			},
 			{
-				Config: codeReviewRepositoryConfig(api, "") + link,
+				// Adopting without a branch sets the repository's default
+				// branch, so the link plans to restore its own.
+				Config:             codeReviewRepositoryConfig(api, "") + link,
+				ExpectNonEmptyPlan: true,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrPtr(codeReviewRepositoryName, "id", &linkedID),
+					resource.TestCheckResourceAttr(codeReviewRepositoryName, "default_branch", "main"),
 					api.checkCodeReview("main", []string{}, []string{}, 1, 1, 0),
 				),
+			},
+			{
+				// Adopting with the link's branch converges.
+				Config: codeReviewRepositoryConfig(api, `default_branch = "release"`) + link,
+				Check:  api.checkCodeReview("release", []string{}, []string{}, 2, 1, 0),
 			},
 			{
 				// Destroying the enrollment unlinks the application, so the
@@ -140,8 +149,8 @@ resource "heist_application_git_repository" "test" {
 				Config:             api.providerConfig() + link,
 				ExpectNonEmptyPlan: true,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					api.checkCodeReview("", nil, nil, 1, 1, 1),
-					api.checkGitRepository(app.Id, "", "", "", 1, 0),
+					api.checkCodeReview("", nil, nil, 2, 1, 1),
+					api.checkGitRepository(app.Id, "", "", "", 2, 0),
 				),
 			},
 		},
