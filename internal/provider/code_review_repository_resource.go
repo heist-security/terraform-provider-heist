@@ -124,9 +124,8 @@ func (r *codeReviewRepositoryResource) Schema(_ context.Context, _ resource.Sche
 				Description: "Branch Heist reviews. Heist keeps one branch per repository in the workspace, shared with " +
 					"every application linked to the repository, so setting a different `default_branch` on a " +
 					"`heist_application_git_repository` for the same repository overwrites this one. When unset, " +
-					"Heist uses the repository's default branch, even when creating this resource adopts an " +
-					"existing enrollment; set it to keep a branch chosen elsewhere. Removing a configured branch " +
-					"keeps it.",
+					"creating this resource keeps the branch of an existing enrollment, or else uses the " +
+					"repository's default branch. Removing a configured branch keeps it.",
 				Optional:      true,
 				Computed:      true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
@@ -191,6 +190,21 @@ func (r *codeReviewRepositoryResource) Create(ctx context.Context, req resource.
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	if plan.DefaultBranch.IsUnknown() {
+		// Adding without a branch resets an existing enrollment's branch,
+		// so keep it when adopting one.
+		repos, ok := r.list(ctx, &resp.Diagnostics)
+		if !ok {
+			return
+		}
+		i := slices.IndexFunc(repos, func(repo heist.CodeReviewRepository) bool {
+			return string(repo.Provider) == plan.GitProvider.ValueString() && repo.Owner == plan.Owner.ValueString() &&
+				types.StringPointerValue(repo.Project).Equal(plan.Project) && repo.Name == plan.Name.ValueString()
+		})
+		if i >= 0 {
+			plan.DefaultBranch = types.StringValue(repos[i].DefaultBranch)
+		}
+	}
 	repo, ok := r.add(ctx, plan, &resp.Diagnostics)
 	if !ok {
 		return
@@ -210,20 +224,16 @@ func (r *codeReviewRepositoryResource) Read(ctx context.Context, req resource.Re
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	res, err := r.client.ListCodeReviewRepositoriesWithResponse(ctx, &heist.ListCodeReviewRepositoriesParams{})
-	if err == nil && res.JSON200 == nil {
-		err = errMissingBody
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Unable to list code review repositories", err.Error())
+	repos, ok := r.list(ctx, &resp.Diagnostics)
+	if !ok {
 		return
 	}
-	i := slices.IndexFunc(*res.JSON200, func(repo heist.CodeReviewRepository) bool { return repo.Id == state.ID.ValueString() })
+	i := slices.IndexFunc(repos, func(repo heist.CodeReviewRepository) bool { return repo.Id == state.ID.ValueString() })
 	if i < 0 {
 		resp.State.RemoveResource(ctx)
 		return
 	}
-	setCodeReviewRepository(&state, (*res.JSON200)[i])
+	setCodeReviewRepository(&state, repos[i])
 	resp.Diagnostics.Append(resp.State.Set(ctx, state)...)
 }
 
@@ -272,6 +282,19 @@ func (r *codeReviewRepositoryResource) Delete(ctx context.Context, req resource.
 
 func (r *codeReviewRepositoryResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// list returns the repositories enrolled in code review.
+func (r *codeReviewRepositoryResource) list(ctx context.Context, diags *diag.Diagnostics) ([]heist.CodeReviewRepository, bool) {
+	res, err := r.client.ListCodeReviewRepositoriesWithResponse(ctx, &heist.ListCodeReviewRepositoriesParams{})
+	if err == nil && res.JSON200 == nil {
+		err = errMissingBody
+	}
+	if err != nil {
+		diags.AddError("Unable to list code review repositories", err.Error())
+		return nil, false
+	}
+	return *res.JSON200, true
 }
 
 // add enrolls the planned repository, updating the branch of an existing

@@ -129,19 +129,13 @@ resource "heist_application_git_repository" "test" {
 				},
 			},
 			{
-				// Adopting without a branch sets the repository's default
-				// branch, so the link plans to restore its own.
-				Config:             codeReviewRepositoryConfig(api, "") + link,
-				ExpectNonEmptyPlan: true,
+				// Adopting without a branch keeps the link's branch and
+				// converges.
+				Config: codeReviewRepositoryConfig(api, "") + link,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(codeReviewRepositoryName, "default_branch", "main"),
-					api.checkCodeReview("main", []string{}, []string{}, 1, 1, 0),
+					resource.TestCheckResourceAttr(codeReviewRepositoryName, "default_branch", "release"),
+					api.checkCodeReview("release", []string{}, []string{}, 1, 1, 0),
 				),
-			},
-			{
-				// Adopting with the link's branch converges.
-				Config: codeReviewRepositoryConfig(api, `default_branch = "release"`) + link,
-				Check:  api.checkCodeReview("release", []string{}, []string{}, 2, 1, 0),
 			},
 			{
 				// Destroying the enrollment unlinks the application, so the
@@ -149,8 +143,8 @@ resource "heist_application_git_repository" "test" {
 				Config:             api.providerConfig() + link,
 				ExpectNonEmptyPlan: true,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					api.checkCodeReview("", nil, nil, 2, 1, 1),
-					api.checkGitRepository(app.Id, "", "", "", 2, 0),
+					api.checkCodeReview("", nil, nil, 1, 1, 1),
+					api.checkGitRepository(app.Id, "", "", "", 1, 0),
 				),
 			},
 		},
