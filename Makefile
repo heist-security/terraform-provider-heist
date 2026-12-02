@@ -1,13 +1,14 @@
-.PHONY: check check-go check-docs build docs deps vulncheck
+.PHONY: check check-go check-docs lint build docs deps vulncheck
 
 # Run every offline check CI runs. CI also runs vulncheck.
-check: check-go check-docs
+check: check-go check-docs lint
 
-# Download provider and tool modules. Apart from installing the Terraform CLI
-# that tests run, this is the only step that needs the network.
+# Download provider, tool and linter modules. Apart from installing the
+# Terraform CLI that tests run, this is the only step that needs the network.
 deps:
 	go mod download
 	cd tools && go mod download
+	cd tools/lint && go mod download
 
 # Format, vet, build and test. Tests run the Terraform CLI against an
 # in-memory fake of the Heist API; they never call the live API.
@@ -20,6 +21,11 @@ check-go: build
 check-docs: docs
 	git diff --exit-code -- docs
 	test -z "$$(git ls-files --others --exclude-standard -- docs)"
+
+# Lint with golangci-lint (.golangci.yml), pinned in its own module so its
+# dependencies stay apart from the other tools.
+lint:
+	go tool -modfile=tools/lint/go.mod golangci-lint run ./...
 
 build:
 	go build -o dist/terraform-provider-heist .
