@@ -12,6 +12,7 @@ Go SDK in [heist-go](https://github.com/heist-security/heist-go).
 | Resource | `heist_application_credentials` | The credentials an application uses, by tenant and privilege |
 | Resource | `heist_application_documentation` | API documentation Heist uses to test an application, by URL or uploaded file |
 | Resource | `heist_application_git_repository` | The git repository holding an application's code |
+| Resource | `heist_code_review_repository` | A repository enrolled in code review and the files its reviews cover |
 | Data source | `heist_application` | Looks up one application by ID or URL |
 | Data source | `heist_applications` | Lists applications matching filters |
 | Data source | `heist_credential` | A credential's safe metadata and application links |

@@ -49,6 +49,14 @@ type fakeAPI struct {
 	// code review; gitDetachCalls counts unlinks.
 	gitAttachCalls int
 	gitDetachCalls int
+	// reviewRepos holds repositories enrolled in code review, by ID. Linking a
+	// repository to an application enrolls it too.
+	reviewRepos map[string]*heist.CodeReviewRepository
+	// reviewAdds, reviewScopeCalls and reviewRemoves count code review
+	// enrollments, review scope updates and removals.
+	reviewAdds       int
+	reviewScopeCalls int
+	reviewRemoves    int
 	// documentationAdds counts added documentation, which starts a Heist
 	// processing workflow.
 	documentationAdds int
@@ -90,6 +98,8 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		docs:    map[string]*heist.ApplicationDocumentation{},
 		uploads: map[string][]byte{},
 		issued:  map[string]bool{},
+
+		reviewRepos: map[string]*heist.CodeReviewRepository{},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /applications", f.createApplication)
@@ -102,6 +112,10 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("POST /applications/documentation-upload", f.createDocumentationUploadURL)
 	mux.HandleFunc("POST /applications/{id}/documentation", f.addDocumentation)
 	mux.HandleFunc("DELETE /applications/{id}/documentation/{documentationId}", f.deleteDocumentation)
+	mux.HandleFunc("GET /code-review-repositories", f.listCodeReviewRepositories)
+	mux.HandleFunc("POST /code-review-repositories", f.addCodeReviewRepositories)
+	mux.HandleFunc("POST /code-review-repositories/{id}/review-scope", f.updateCodeReviewScope)
+	mux.HandleFunc("DELETE /code-review-repositories/{id}", f.removeCodeReviewRepository)
 	mux.HandleFunc("POST /scope/rules", f.createScopeRule)
 	mux.HandleFunc("GET /scope/rules/{id}", f.getScopeRule)
 	mux.HandleFunc("DELETE /scope/rules/{id}", f.deleteScopeRule)
@@ -246,26 +260,19 @@ func (f *fakeAPI) attachGitRepository(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	i := slices.IndexFunc(f.repos, func(repo fakeRepository) bool {
-		return repo.provider == string(body.Provider) && repo.owner == body.Owner &&
-			repo.project == ptrValue(body.Project) && repo.name == body.Name
-	})
-	if i < 0 {
+	repo, ok := f.connectedRepository(string(body.Provider), body.Owner, ptrValue(body.Project), body.Name)
+	if !ok {
 		writeError(w, http.StatusBadRequest, "repository_not_found")
 		return
 	}
-	repo := f.repos[i]
 	branch := repo.defaultBranch
 	if body.DefaultBranch != nil {
 		branch = *body.DefaultBranch
 	}
-	var project *string
-	if repo.project != "" {
-		project = &repo.project
-	}
 	f.gitAttachCalls++
+	enrolled := f.enroll(repo, &branch)
 	f.setGitRepository(app, map[string]any{
-		"id": "repo-" + repo.name, "provider": repo.provider, "owner": repo.owner, "project": project,
+		"id": enrolled.Id, "provider": repo.provider, "owner": repo.owner, "project": enrolled.Project,
 		"name": repo.name, "defaultBranch": branch, "createdAt": "2026-12-01T00:00:00Z",
 		"updatedAt": "2026-12-01T00:00:00Z", "lastAnalyzedAt": nil,
 	}, body.SubPath)
@@ -281,6 +288,131 @@ func (f *fakeAPI) detachGitRepository(w http.ResponseWriter, r *http.Request) {
 	f.gitDetachCalls++
 	f.setGitRepository(app, nil, nil)
 	writeJSON(w, http.StatusOK, f.applicationDetail(app))
+}
+
+// connectedRepository finds a repository visible through a connected git
+// provider, matched exactly like the API.
+func (f *fakeAPI) connectedRepository(provider, owner, project, name string) (fakeRepository, bool) {
+	i := slices.IndexFunc(f.repos, func(repo fakeRepository) bool {
+		return repo.provider == provider && repo.owner == owner && repo.project == project && repo.name == name
+	})
+	if i < 0 {
+		return fakeRepository{}, false
+	}
+	return f.repos[i], true
+}
+
+// enroll enrolls the repository in code review, or updates the branch of
+// an existing enrollment, and returns the enrollment. A new enrollment
+// without a branch takes the repository's default branch.
+func (f *fakeAPI) enroll(repo fakeRepository, branch *string) *heist.CodeReviewRepository {
+	for _, enrolled := range f.reviewRepos {
+		if string(enrolled.Provider) == repo.provider && enrolled.Owner == repo.owner &&
+			ptrValue(enrolled.Project) == repo.project && enrolled.Name == repo.name {
+			if branch != nil {
+				enrolled.DefaultBranch = *branch
+			}
+			return enrolled
+		}
+	}
+	enrolled := &heist.CodeReviewRepository{
+		Id:            uuid.NewString(),
+		Provider:      heist.CodeReviewRepositoryProvider(repo.provider),
+		Owner:         repo.owner,
+		Name:          repo.name,
+		DefaultBranch: repo.defaultBranch,
+	}
+	if repo.project != "" {
+		enrolled.Project = &repo.project
+	}
+	if branch != nil {
+		enrolled.DefaultBranch = *branch
+	}
+	enrolled.ReviewScope.Include, enrolled.ReviewScope.Exclude = []string{}, []string{}
+	f.reviewRepos[enrolled.Id] = enrolled
+	return enrolled
+}
+
+func (f *fakeAPI) listCodeReviewRepositories(w http.ResponseWriter, r *http.Request) {
+	provider := r.URL.Query().Get("provider")
+	repos := []heist.CodeReviewRepository{}
+	for _, id := range slices.Sorted(maps.Keys(f.reviewRepos)) {
+		if repo := f.reviewRepos[id]; provider == "" || string(repo.Provider) == provider {
+			repos = append(repos, *repo)
+		}
+	}
+	writeJSON(w, http.StatusOK, repos)
+}
+
+// addCodeReviewRepositories enrolls connected repositories, saving none if
+// any is unavailable.
+func (f *fakeAPI) addCodeReviewRepositories(w http.ResponseWriter, r *http.Request) {
+	var body heist.AddCodeReviewRepositoriesJSONBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || len(body.Repositories) == 0 {
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	var repos []fakeRepository
+	for _, req := range body.Repositories {
+		repo, ok := f.connectedRepository(string(req.Provider), req.Owner, ptrValue(req.Project), req.Name)
+		if !ok || (req.DefaultBranch != nil && *req.DefaultBranch == "") {
+			writeError(w, http.StatusBadRequest, "repository_not_found")
+			return
+		}
+		repos = append(repos, repo)
+	}
+	enrolled := []heist.CodeReviewRepository{}
+	for i, repo := range repos {
+		f.reviewAdds++
+		enrolled = append(enrolled, *f.enroll(repo, body.Repositories[i].DefaultBranch))
+	}
+	writeJSON(w, http.StatusOK, enrolled)
+}
+
+// updateCodeReviewScope replaces the review patterns, normalizing them like
+// the API.
+func (f *fakeAPI) updateCodeReviewScope(w http.ResponseWriter, r *http.Request) {
+	repo, ok := f.reviewRepos[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	var body heist.UpdateCodeReviewRepositoryScopeJSONBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Include == nil || body.Exclude == nil {
+		writeError(w, http.StatusBadRequest, "invalid_request")
+		return
+	}
+	normalize := func(patterns []string) []string {
+		out := []string{}
+		for _, p := range patterns {
+			p = strings.TrimPrefix(p, "./")
+			if strings.TrimSpace(p) != "" && !slices.Contains(out, p) {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	f.reviewScopeCalls++
+	repo.ReviewScope.Include, repo.ReviewScope.Exclude = normalize(body.Include), normalize(body.Exclude)
+	writeJSON(w, http.StatusOK, repo)
+}
+
+// removeCodeReviewRepository removes the enrollment and unlinks the
+// applications linked to the repository.
+func (f *fakeAPI) removeCodeReviewRepository(w http.ResponseWriter, r *http.Request) {
+	repo, ok := f.reviewRepos[r.PathValue("id")]
+	if !ok {
+		writeError(w, http.StatusNotFound, "not_found")
+		return
+	}
+	f.reviewRemoves++
+	delete(f.reviewRepos, repo.Id)
+	for _, app := range f.apps {
+		if app.GitRepository != nil && app.GitRepository.Id == repo.Id {
+			f.setGitRepository(app, nil, nil)
+		}
+	}
+	writeJSON(w, http.StatusOK, repo)
 }
 
 // setGitRepository sets the application's repository link. The SDK models
