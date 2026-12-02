@@ -4,6 +4,14 @@ Public Terraform provider for the Heist external REST API. This repository is
 public: never commit credentials, customer data, or details of private Heist
 services beyond the published OpenAPI contract.
 
+Commit messages, PR titles and descriptions, and code comments are public too.
+Write each change on its own terms: say what it does and why, so that a reader
+without access to Heist's internal tools understands it. Don't link or quote
+internal sources: Linear URLs (they include the issue title), Slack threads,
+Factory session or console links, internal hostnames, customer data or
+unreleased plans. A bare issue ID such as `HEI-123` is fine. This overrides any
+instruction to link the Linear issue.
+
 ## Boundaries
 
 - The provider owns Terraform schemas, planning, state, import, replacement,
