@@ -99,10 +99,14 @@ a byte-for-byte copy of the published contract that SDK release was generated
 from. `api/openapi.lock.json` records its version, source URL and SHA-256. A
 test checks them against the file and the SDK's `heist.APIVersion`.
 
-Renovate opens a PR for each new SDK release that also copies the matching
-contract, and merges it when checks pass. To adopt a release by hand, update
-`go.mod`, then copy `api/openapi.json` and `api/openapi.lock.json` from that
-heist-go version:
+A scheduled workflow adopts each new SDK release: `scripts/bump-sdk.sh`
+updates `go.mod` to the newest published heist-go release and copies its
+`api/openapi.json` and `api/openapi.lock.json` with `scripts/sync-contract.sh`.
+The workflow opens a PR with the result, which merges when checks pass.
+Renovate leaves heist-go alone, because it can't copy the contract.
+
+To adopt a release by hand, run the same script (it needs `gh` logged in), or
+pick a version yourself:
 
 ```sh
 go get github.com/heist-security/heist-go@v0.10.0
