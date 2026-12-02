@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs the Terraform CLI that `make check` runs, for Factory's agent
+# Installs make and the Terraform CLI that `make check` runs, for Factory's agent
 # sandbox. Keep the version in step with .github/workflows/ci.yml.
 set -euo pipefail
 
@@ -8,7 +8,7 @@ base="https://releases.hashicorp.com/terraform/${version}"
 zip="terraform_${version}_linux_amd64.zip"
 
 apt-get update
-apt-get install -y --no-install-recommends unzip
+apt-get install -y --no-install-recommends make unzip
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
