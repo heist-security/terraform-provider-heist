@@ -1,0 +1,84 @@
+name: Bump SDK
+
+# Adopts each new published heist-go SDK release: scripts/bump-sdk.sh updates
+# go.mod and copies the release's API contract, then this opens a PR that
+# merges when its checks pass. Renovate leaves heist-go alone because it can't
+# copy the contract.
+#
+# The PR is pushed and opened with the release App's token: a PR opened with
+# GITHUB_TOKEN starts no workflows, so its required checks would never run.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bump-sdk
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Update the SDK
+        id: bump
+        env:
+          # heist-go is public; this only reads its releases.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(scripts/bump-sdk.sh)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Get the release App's token
+        id: app
+        if: steps.bump.outputs.version != ''
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open the PR
+        if: steps.bump.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          branch="bump-sdk/$VERSION"
+          # One PR per version. If someone closed it, don't open it again.
+          if [ "$(gh pr list --head "$branch" --state all --json number --jq length)" != 0 ]; then
+            echo "A PR for $VERSION already exists"
+            exit 0
+          fi
+
+          # Commit as the App, so the PR's commits are attributed to its author.
+          bot="${APP_SLUG}[bot]"
+          id="$(gh api "users/${bot}" --jq .id)"
+          git config user.name "$bot"
+          git config user.email "${id}+${bot}@users.noreply.github.com"
+          git switch -c "$branch"
+          git add go.mod go.sum api/openapi.json api/openapi.lock.json
+          git commit -m "fix(deps): update heist-go to $VERSION"
+
+          gh auth setup-git
+          git push --force origin "$branch"
+          url="$(gh pr create --head "$branch" \
+            --title "fix(deps): update heist-go to $VERSION" \
+            --body "Adopts [heist-go $VERSION](https://github.com/heist-security/heist-go/releases/tag/$VERSION) and copies its API contract (\`scripts/bump-sdk.sh\`). Merges when checks pass.")"
+          gh pr merge --auto --squash "$url"
