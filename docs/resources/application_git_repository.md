@@ -3,12 +3,12 @@
 page_title: "heist_application_git_repository Resource - heist"
 subcategory: ""
 description: |-
-  The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository, default_branch or sub_path updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource or switching to another repository unlinks the previous repository but leaves it enrolled in code review; manage enrollment where you manage code review.
+  The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository, default_branch or sub_path updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource or switching to another repository unlinks the previous repository but leaves it enrolled in code review; manage enrollment with heist_code_review_repository.
 ---
 
 # heist_application_git_repository (Resource)
 
-The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository, `default_branch` or `sub_path` updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource or switching to another repository unlinks the previous repository but leaves it enrolled in code review; manage enrollment where you manage code review.
+The git repository linked to an application, which tells Heist which code belongs to it. An application has one linked repository, so changing the repository, `default_branch` or `sub_path` updates the link in place. The repository must be visible through a connected git provider. Linking enrolls it in code review and switches the workspace to whitebox testing unless it runs combined testing. Destroying this resource or switching to another repository unlinks the previous repository but leaves it enrolled in code review; manage enrollment with `heist_code_review_repository`.
 
 ## Example Usage
 

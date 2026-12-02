@@ -53,7 +53,7 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 			"updates the link in place. The repository must be visible through a connected git provider. Linking " +
 			"enrolls it in code review and switches the workspace to whitebox testing unless it runs combined " +
 			"testing. Destroying this resource or switching to another repository unlinks the previous repository " +
-			"but leaves it enrolled in code review; manage enrollment where you manage code review.",
+			"but leaves it enrolled in code review; manage enrollment with `heist_code_review_repository`.",
 		Attributes: map[string]schema.Attribute{
 			"application_id": schema.StringAttribute{
 				Description:   "Application ID. Changing it replaces the resource.",
@@ -109,22 +109,28 @@ func (r *applicationGitRepositoryResource) Configure(_ context.Context, req reso
 	r.client = clientFrom(req.ProviderData, &resp.Diagnostics)
 }
 
-// ValidateConfig requires project for Azure DevOps and rejects it for other
-// providers, before linking enrolls the repository in code review.
+// ValidateConfig checks project before linking enrolls the repository in
+// code review.
 func (r *applicationGitRepositoryResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	validateRepositoryProject(ctx, req.Config, &resp.Diagnostics)
+}
+
+// validateRepositoryProject requires project for Azure DevOps repositories
+// and rejects it for other git providers.
+func validateRepositoryProject(ctx context.Context, config tfsdk.Config, diags *diag.Diagnostics) {
 	var provider, project types.String
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("git_provider"), &provider)...)
-	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("project"), &project)...)
-	if resp.Diagnostics.HasError() || provider.IsUnknown() || provider.IsNull() || project.IsUnknown() {
+	diags.Append(config.GetAttribute(ctx, path.Root("git_provider"), &provider)...)
+	diags.Append(config.GetAttribute(ctx, path.Root("project"), &project)...)
+	if diags.HasError() || provider.IsUnknown() || provider.IsNull() || project.IsUnknown() {
 		return
 	}
 	azure := provider.ValueString() == string(heist.AttachApplicationGitRepositoryJSONBodyProviderAzureDevops)
 	switch {
 	case azure && project.IsNull():
-		resp.Diagnostics.AddAttributeError(path.Root("project"), "Missing project",
+		diags.AddAttributeError(path.Root("project"), "Missing project",
 			"An azure_devops repository needs its project.")
 	case !azure && !project.IsNull():
-		resp.Diagnostics.AddAttributeError(path.Root("project"), "Unexpected project",
+		diags.AddAttributeError(path.Root("project"), "Unexpected project",
 			fmt.Sprintf("Only azure_devops repositories have a project; remove it for %s.", provider.ValueString()))
 	}
 }
