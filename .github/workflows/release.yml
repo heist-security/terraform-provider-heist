@@ -46,6 +46,8 @@ jobs:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
+          # release-please creates and applies its autorelease: labels.
+          permission-issues: write
           permission-pull-requests: write
 
       - id: release
