@@ -237,7 +237,7 @@ func TestApplicationCredentialsResource_primaryInWrongTenant(t *testing.T) {
 			fmt.Sprintf("\nresource \"terraform_data\" \"trigger\" {\n  input = %d\n}\n", trigger)
 	}
 	replaced := map[string]string{"a": "https://app.example.com/new"}
-	wantErr := regexp.MustCompile(`terraform apply\s+-replace=heist_application_credentials.<name>`)
+	wantErr := regexp.MustCompile(`terraform apply\s+-replace=ADDRESS`)
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testProviderFactories(),
 		Steps: []resource.TestStep{

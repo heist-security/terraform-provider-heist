@@ -104,7 +104,7 @@ first block, and apply.
 
 ### Optional
 
-- `tenant` (Block List) A tenant, as a lane of credentials. The first block is the main tenant; its first credential is the primary. Blocks are matched to existing tenants by the credentials they share, so reordering or removing blocks doesn't move credentials between tenants. (see [below for nested schema](#nestedblock--tenant))
+- `tenant` (Block List) A tenant, as a lane of credentials. The first block is the main tenant; its first credential is the primary. Blocks are matched to existing tenants by the credentials they share, so reordering or removing blocks doesn't move credentials between tenants. Reordering the blocks after the first plans an update that makes no API calls and keeps each tenant's entity_id. (see [below for nested schema](#nestedblock--tenant))
 
 <a id="nestedblock--tenant"></a>
 ### Nested Schema for `tenant`

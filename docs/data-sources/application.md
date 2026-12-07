@@ -38,7 +38,7 @@ data "heist_application" "by_id" {
 ### Optional
 
 - `id` (String) Application ID to look up. Exactly one of `id` and `url` is required.
-- `url` (String) Application URL to look up. Exactly one of `id` and `url` is required. Matching ignores scheme and host case and a trailing slash, and fails unless exactly one application matches.
+- `url` (String) Application URL to look up. Exactly one of `id` and `url` is required. Matching ignores the case of the scheme and host, and a trailing slash, and fails unless exactly one application matches.
 
 ### Read-Only
 
