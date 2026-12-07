@@ -284,5 +284,5 @@ The API doesn't return secrets, `*_wo_version` attributes, `custom_header` block
 `oauth2.client_auth_method`, `oauth2.header_name` and `oauth2.header_prefix`, so they are null after import. The
 first apply after import records their configured values without changing the credential, so make sure they match
 it. That's why the first plan after import always shows an in-place update in which only `hint` is known after
-apply, even when nothing else changes; the update makes no API call. Change a version in a later apply to send new
-secrets.
+apply, even when nothing else changes. That update reads the credential back but doesn't change it. Change a
+version in a later apply to send new secrets.
