@@ -41,8 +41,9 @@ the release.
 
 ## API contract updates
 
-`api/openapi.json` is a byte-for-byte copy of the published, immutable contract
-that the pinned heist-go release targets. Never edit it or
+`api/openapi.json` is a byte-for-byte copy of the published contract that the
+pinned heist-go release was generated from; its SHA-256, not its URL,
+identifies it. Never edit it or
 `api/openapi.lock.json` by hand. To adopt a new SDK release, follow
 [API contract and SDK](README.md#api-contract-and-sdk) in the README; a test
 fails if the snapshot and SDK versions disagree.
