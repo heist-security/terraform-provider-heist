@@ -11,12 +11,12 @@ import (
 )
 
 // TestContractSnapshot checks that the committed OpenAPI snapshot matches its
-// lock file and the contract version of the pinned SDK release.
+// lock file and the contract the pinned SDK release was generated from. The
+// lock's source URL is not checked: Heist now publishes only latest.json, and
+// older SDK releases record major or MAJOR.MINOR.PATCH URLs.
 func TestContractSnapshot(t *testing.T) {
 	var lock struct {
-		Version string `json:"version"`
-		URL     string `json:"url"`
-		SHA256  string `json:"sha256"`
+		SHA256 string `json:"sha256"`
 	}
 	data, err := os.ReadFile("../../api/openapi.lock.json")
 	if err != nil {
@@ -33,10 +33,15 @@ func TestContractSnapshot(t *testing.T) {
 	if got := hex.EncodeToString(sum[:]); got != lock.SHA256 {
 		t.Errorf("api/openapi.json SHA-256 is %s, lock file says %s", got, lock.SHA256)
 	}
-	if want := "https://openapi.heist.security/" + lock.Version + "/openapi.json"; lock.URL != want {
-		t.Errorf("lock URL is %q, want %q", lock.URL, want)
+	var doc struct {
+		Info struct {
+			Version string `json:"version"`
+		} `json:"info"`
 	}
-	if lock.Version != heist.APIVersion {
-		t.Errorf("snapshot version %s does not match the pinned SDK's heist.APIVersion %s; update the snapshot with the SDK", lock.Version, heist.APIVersion)
+	if err := json.Unmarshal(snapshot, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Info.Version != heist.APIVersion {
+		t.Errorf("snapshot info.version %s does not match the pinned SDK's heist.APIVersion %s; update the snapshot with the SDK", doc.Info.Version, heist.APIVersion)
 	}
 }
