@@ -184,7 +184,8 @@ func (r *applicationDocumentationResource) Create(ctx context.Context, req resou
 	}
 	body := heist.AddApplicationDocumentationJSONRequestBody{Context: plan.Context.ValueStringPointer()}
 	if plan.File.IsNull() {
-		body.DocumentationType = heist.AddApplicationDocumentationJSONBodyDocumentationTypeUrl
+		docType := heist.AddApplicationDocumentationJSONBodyDocumentationTypeUrl
+		body.DocumentationType = &docType
 		body.Url = plan.URL.ValueStringPointer()
 	} else {
 		name := plan.File.ValueString()
@@ -201,7 +202,8 @@ func (r *applicationDocumentationResource) Create(ctx context.Context, req resou
 			resp.Diagnostics.AddError("Unable to upload documentation file", err.Error())
 			return
 		}
-		body.DocumentationType = heist.AddApplicationDocumentationJSONBodyDocumentationTypeFile
+		docType := heist.AddApplicationDocumentationJSONBodyDocumentationTypeFile
+		body.DocumentationType = &docType
 		body.FileId = &fileID
 	}
 	res, err := r.client.AddApplicationDocumentationWithResponse(ctx, appID, body)

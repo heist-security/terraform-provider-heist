@@ -90,13 +90,12 @@ The credential is created without application links. Link it to applications wit
 
 ### Required
 
-- `type` (String) Sign-in method: ANON, API_KEY, BANK_ID, BASIC, CUSTOM, EMAIL, GOOGLE, HTTP_BASIC, MICROSOFT, OAUTH2_CLIENT_CREDENTIALS, SMS, STATIC_COOKIE. Set the matching block; GOOGLE has none and `anon` is optional.
+- `type` (String) Sign-in method: API_KEY, BANK_ID, BASIC, CUSTOM, EMAIL, GOOGLE, HTTP_BASIC, MICROSOFT, OAUTH2_CLIENT_CREDENTIALS, SMS, STATIC_COOKIE. Set the matching block; GOOGLE has none.
 
 ### Optional
 
 > **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
 
-- `anon` (Block, Optional) Anonymous access, for ANON credentials. Optional. (see [below for nested schema](#nestedblock--anon))
 - `api_key` (Block, Optional) API key sent in a header, for API_KEY credentials. (see [below for nested schema](#nestedblock--api_key))
 - `bank_id` (Block, Optional) BankID sign-in, for BANK_ID credentials. (see [below for nested schema](#nestedblock--bank_id))
 - `basic` (Block, Optional) Username and password, for BASIC and HTTP_BASIC credentials. (see [below for nested schema](#nestedblock--basic))
@@ -116,14 +115,6 @@ The credential is created without application links. Link it to applications wit
 - `accepted_invite` (Boolean) Whether the account has accepted its invitation.
 - `hint` (Attributes) Safe metadata about the sign-in details. Fields not used by the type are null. (see [below for nested schema](#nestedatt--hint))
 - `id` (String) Credential ID.
-
-<a id="nestedblock--anon"></a>
-### Nested Schema for `anon`
-
-Optional:
-
-- `username` (String) Display name.
-
 
 <a id="nestedblock--api_key"></a>
 ### Nested Schema for `api_key`

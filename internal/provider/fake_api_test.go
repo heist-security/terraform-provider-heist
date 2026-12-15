@@ -488,7 +488,11 @@ func (f *fakeAPI) addDocumentation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	switch body.DocumentationType {
+	var docType heist.AddApplicationDocumentationJSONBodyDocumentationType
+	if body.DocumentationType != nil {
+		docType = *body.DocumentationType
+	}
+	switch docType {
 	case heist.AddApplicationDocumentationJSONBodyDocumentationTypeUrl:
 		if body.Url == nil || body.FileId != nil {
 			writeError(w, http.StatusBadRequest, "invalid")
@@ -507,7 +511,7 @@ func (f *fakeAPI) addDocumentation(w http.ResponseWriter, r *http.Request) {
 	doc := &heist.ApplicationDocumentation{
 		Id:                uuid.NewString(),
 		ApplicationId:     appID,
-		DocumentationType: heist.ApplicationDocumentationDocumentationType(body.DocumentationType),
+		DocumentationType: heist.ApplicationDocumentationDocumentationType(docType),
 		Url:               body.Url,
 		Context:           body.Context,
 		Status:            heist.ApplicationDocumentationStatusPending,
@@ -640,8 +644,45 @@ func (f *fakeAPI) listCredentials(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, creds)
 }
 
+// createCredentialRequest holds the fields of the create request's union
+// members that the fake reads. The SDK models the request as a union with no
+// fields of its own.
+type createCredentialRequest struct {
+	Type           string       `json:"type"`
+	ApplicationIds *[]uuid.UUID `json:"applicationIds"`
+	LoginUrl       *string      `json:"loginUrl"`
+	Instructions   *string      `json:"instructions"`
+	CustomHeaders  *[]struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
+	} `json:"customHeaders"`
+	Basic *struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	} `json:"basic"`
+	Email *struct {
+		Email string `json:"email"`
+	} `json:"email"`
+	Sms *struct {
+		Phone       string  `json:"phone"`
+		PhonePrefix *string `json:"phonePrefix"`
+	} `json:"sms"`
+	ApiKey *struct {
+		ApiKey     string `json:"apiKey"`
+		HeaderName string `json:"headerName"`
+	} `json:"apiKey"`
+	Custom *struct {
+		Email   *string `json:"email"`
+		Phone   *string `json:"phone"`
+		Secrets *[]struct {
+			Name  string `json:"name"`
+			Value string `json:"value"`
+		} `json:"secrets"`
+	} `json:"custom"`
+}
+
 func (f *fakeAPI) createCredential(w http.ResponseWriter, r *http.Request) {
-	var body heist.CreateCredentialJSONBody
+	var body createCredentialRequest
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -750,7 +791,7 @@ func (f *fakeAPI) deleteCredential(w http.ResponseWriter, r *http.Request) {
 	delete(f.creds, c.Id)
 	for _, l := range c.Applications {
 		if l.IsPrimary {
-			f.promoteSuccessor(l.Id, *l.EntityId)
+			f.promoteSuccessor(l.Id, l.EntityId)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -926,7 +967,7 @@ func writeError(w http.ResponseWriter, status int, code string) {
 
 // credentialLink is a credential's direct link to an application.
 type credentialLink = struct {
-	EntityId  *string  `json:"entityId"`
+	EntityId  string   `json:"entityId"`
 	Id        string   `json:"id"`
 	IsPrimary bool     `json:"isPrimary"`
 	RoleLevel *float32 `json:"roleLevel"`
@@ -989,7 +1030,7 @@ func (f *fakeAPI) linkCredential(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case body.EntityId != nil:
 		entity = body.EntityId.String()
-		if !slices.ContainsFunc(links, func(l *credentialLink) bool { return *l.EntityId == entity }) {
+		if !slices.ContainsFunc(links, func(l *credentialLink) bool { return l.EntityId == entity }) {
 			writeError(w, http.StatusBadRequest, "unknown_entity")
 			return
 		}
@@ -997,18 +1038,18 @@ func (f *fakeAPI) linkCredential(w http.ResponseWriter, r *http.Request) {
 	default:
 		for _, l := range links {
 			if l.IsPrimary {
-				entity = *l.EntityId
+				entity = l.EntityId
 			}
 		}
 	}
 	var bottom float32
-	for i, l := range slices.DeleteFunc(slices.Clone(links), func(l *credentialLink) bool { return *l.EntityId != entity || l.RoleLevel == nil }) {
+	for i, l := range slices.DeleteFunc(slices.Clone(links), func(l *credentialLink) bool { return l.EntityId != entity || l.RoleLevel == nil }) {
 		if i == 0 || *l.RoleLevel-1 < bottom {
 			bottom = *l.RoleLevel - 1
 		}
 	}
 	c.Applications = append(c.Applications, credentialLink{
-		EntityId: &entity, Id: appID, IsPrimary: len(links) == 0, RoleLevel: &bottom, Url: app.Url,
+		EntityId: entity, Id: appID, IsPrimary: len(links) == 0, RoleLevel: &bottom, Url: app.Url,
 	})
 	writeJSON(w, http.StatusOK, c.Credential)
 }
@@ -1036,7 +1077,7 @@ func (f *fakeAPI) unlinkCredential(w http.ResponseWriter, r *http.Request) {
 	removed := c.Applications[i]
 	c.Applications = slices.Delete(c.Applications, i, i+1)
 	if removed.IsPrimary {
-		f.promoteSuccessor(appID, *removed.EntityId)
+		f.promoteSuccessor(appID, removed.EntityId)
 	}
 	writeJSON(w, http.StatusOK, c.Credential)
 }
@@ -1047,7 +1088,7 @@ func (f *fakeAPI) promoteSuccessor(appID, entity string) {
 	var best *credentialLink
 	for _, sameLane := range []bool{true, false} {
 		for _, l := range f.appLinks(appID) {
-			if (*l.EntityId == entity) == sameLane && (best == nil || level(l) > level(best)) {
+			if (l.EntityId == entity) == sameLane && (best == nil || level(l) > level(best)) {
 				best = l
 			}
 		}
@@ -1085,17 +1126,17 @@ func (f *fakeAPI) reorderCredentials(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "not_linked")
 		return
 	}
-	entity := *first.EntityId
+	entity := first.EntityId
 	lane := 0
 	for _, l := range byCredential {
-		if *l.EntityId == entity {
+		if l.EntityId == entity {
 			lane++
 		}
 	}
 	seen := map[string]bool{}
 	for _, id := range body.OrderedCredentialIds {
 		l, ok := byCredential[id.String()]
-		if !ok || *l.EntityId != entity || seen[id.String()] {
+		if !ok || l.EntityId != entity || seen[id.String()] {
 			writeError(w, http.StatusBadRequest, "not_one_complete_lane")
 			return
 		}
