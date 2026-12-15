@@ -97,8 +97,11 @@ writes to.
 The provider pins a released `github.com/heist-security/heist-go` version in
 `go.mod` and sends every API request through its client. `api/openapi.json` is
 a byte-for-byte copy of the published contract that SDK release was generated
-from. `api/openapi.lock.json` records its version, source URL and SHA-256. A
-test checks them against the file and the SDK's `heist.APIVersion`.
+from. `api/openapi.lock.json` records its source URL and SHA-256. A test checks
+the SHA-256 against the file and the file's `info.version` against the SDK's
+`heist.APIVersion`. Heist publishes the contract at
+`https://openapi.heist.security/latest.json` without major versions; it
+deprecates operations and fields with a sunset date before removing them.
 
 A scheduled workflow adopts each new SDK release: `scripts/bump-sdk.sh`
 updates `go.mod` to the newest published heist-go release and copies its

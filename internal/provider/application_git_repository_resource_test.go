@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 	"github.com/heist-security/heist-go/heist"
 )
 
@@ -61,6 +63,7 @@ resource "heist_application_git_repository" "test" {
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{
 						plancheck.ExpectResourceAction(gitRepositoryName, plancheck.ResourceActionUpdate),
+						plancheck.ExpectUnknownValue(gitRepositoryName, tfjsonpath.New("default_branch")),
 					},
 				},
 				Check: resource.ComposeAggregateTestCheckFunc(
@@ -68,6 +71,17 @@ resource "heist_application_git_repository" "test" {
 					resource.TestCheckResourceAttr(gitRepositoryName, "default_branch", "develop"),
 					api.checkGitRepository(app.Id, "Platform", "develop", "", 2, 0),
 				),
+			},
+			{
+				// Changing only sub_path keeps the current branch in the plan.
+				Config: config("Platform", `sub_path = "services"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(gitRepositoryName, plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(gitRepositoryName, tfjsonpath.New("default_branch"), knownvalue.StringExact("develop")),
+					},
+				},
+				Check: api.checkGitRepository(app.Id, "Platform", "develop", "services", 3, 0),
 			},
 			{
 				Config: config("Platform", `sub_path = "services/api"
@@ -80,7 +94,7 @@ resource "heist_application_git_repository" "test" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(gitRepositoryName, "sub_path", "services/api"),
 					resource.TestCheckResourceAttr(gitRepositoryName, "default_branch", "release"),
-					api.checkGitRepository(app.Id, "Platform", "release", "services/api", 3, 0),
+					api.checkGitRepository(app.Id, "Platform", "release", "services/api", 4, 0),
 				),
 			},
 			{
@@ -93,7 +107,17 @@ resource "heist_application_git_repository" "test" {
 						plancheck.ExpectResourceAction(gitRepositoryName, plancheck.ResourceActionCreate),
 					},
 				},
-				Check: api.checkGitRepository(app.Id, "Platform", "release", "services/api", 4, 0),
+				Check: api.checkGitRepository(app.Id, "Platform", "release", "services/api", 5, 0),
+			},
+			{
+				// Removing a configured branch keeps it, even when the link changes.
+				Config: config("Platform", `sub_path = "services/web"`),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectKnownValue(gitRepositoryName, tfjsonpath.New("default_branch"), knownvalue.StringExact("release")),
+					},
+				},
+				Check: api.checkGitRepository(app.Id, "Platform", "release", "services/web", 6, 0),
 			},
 			{
 				ResourceName:                         gitRepositoryName,
@@ -104,7 +128,7 @@ resource "heist_application_git_repository" "test" {
 			},
 		},
 		// Destroy unlinks the repository.
-		CheckDestroy: api.checkGitRepository(app.Id, "", "", "", 4, 1),
+		CheckDestroy: api.checkGitRepository(app.Id, "", "", "", 6, 1),
 	})
 }
 

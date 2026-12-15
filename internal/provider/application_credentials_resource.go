@@ -111,7 +111,8 @@ func (r *applicationCredentialsResource) Schema(_ context.Context, _ resource.Sc
 			"tenant": schema.ListNestedBlock{
 				Description: "A tenant, as a lane of credentials. The first block is the main tenant; its first " +
 					"credential is the primary. Blocks are matched to existing tenants by the credentials they share, " +
-					"so reordering or removing blocks doesn't move credentials between tenants.",
+					"so reordering or removing blocks doesn't move credentials between tenants. Reordering the blocks after the " +
+					"first plans an update that makes no API calls and keeps each tenant's entity_id.",
 				Validators: []validator.List{listvalidator.IsRequired(), listvalidator.SizeAtLeast(1)},
 				NestedObject: schema.NestedBlockObject{Attributes: map[string]schema.Attribute{
 					"credential_ids": schema.ListAttribute{
@@ -195,7 +196,7 @@ func (r *applicationCredentialsResource) ModifyPlan(ctx context.Context, req res
 		}
 	}
 	if len(lanes) > 0 && primaryMisplaced(lanes[0], mainEntity, planned) {
-		resp.Diagnostics.AddWarning("Primary credential in the wrong tenant", misplacedPrimaryDetail(plan.ApplicationID.ValueString())+
+		resp.Diagnostics.AddWarning("Apply will fail: primary credential in the wrong tenant", misplacedPrimaryDetail(plan.ApplicationID.ValueString())+
 			"\n\nApplying this plan without replacing the resource will fail.")
 		return
 	}
@@ -701,7 +702,8 @@ func misplacedPrimaryDetail(appID string) string {
 		"tenant's last credential is deleted, for example by replacing a heist_credential without "+
 		"create_before_destroy. The API can't move the primary between tenants.\n\n"+
 		"Replace this resource to unlink every credential and link them again with the first block as the main "+
-		"tenant:\n\n  terraform apply -replace=heist_application_credentials.<name>", appID)
+		"tenant, where ADDRESS is this resource's address, which Terraform shows with this message:\n\n"+
+		"  terraform apply -replace=ADDRESS", appID)
 }
 
 // tenantsFromLanes orders lanes as tenant blocks: the lane holding the

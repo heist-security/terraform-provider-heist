@@ -90,11 +90,12 @@ func (r *applicationGitRepositoryResource) Schema(_ context.Context, _ resource.
 				Description: "Branch Heist analyzes. Heist keeps one branch per repository in the workspace, shared by " +
 					"code review and every application linked to the repository, so applications that set different " +
 					"branches for the same repository overwrite each other. When unset, Heist uses the repository's " +
-					"default branch each time the link changes. Removing a configured branch keeps it until the link " +
-					"next changes.",
-				Optional:   true,
-				Computed:   true,
-				Validators: nonEmpty,
+					"default branch when the link moves to another repository, and otherwise keeps the current " +
+					"branch. Removing a configured branch keeps it.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{sameRepositoryBranch{}},
+				Validators:    nonEmpty,
 			},
 			"sub_path": schema.StringAttribute{
 				Description: "Folder of a monorepo that holds the application's code. Unset for the whole repository.",
@@ -227,6 +228,42 @@ func linkedRepository(m *applicationGitRepositoryModel, app heist.ApplicationDet
 	m.DefaultBranch = types.StringValue(repo.DefaultBranch)
 	m.SubPath = types.StringPointerValue(app.GitSubPath)
 	return true
+}
+
+// sameRepositoryBranch plans an unset default_branch as its current value
+// while the link stays on the same repository. Moving to another repository
+// leaves it unknown, since Heist then uses that repository's default branch.
+type sameRepositoryBranch struct{}
+
+func (sameRepositoryBranch) Description(context.Context) string {
+	return "Keeps the current branch unless the repository changes."
+}
+
+func (m sameRepositoryBranch) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (sameRepositoryBranch) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.State.Raw.IsNull() || !req.PlanValue.IsUnknown() || req.StateValue.IsNull() {
+		return
+	}
+	var plan, state applicationGitRepositoryModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	for _, v := range [][2]types.String{
+		{plan.GitProvider, state.GitProvider},
+		{plan.Owner, state.Owner},
+		{plan.Project, state.Project},
+		{plan.Name, state.Name},
+	} {
+		if !v[0].Equal(v[1]) {
+			return
+		}
+	}
+	resp.PlanValue = req.StateValue
 }
 
 // knownPointer returns nil for a null or unknown value.

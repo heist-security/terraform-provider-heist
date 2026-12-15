@@ -62,7 +62,7 @@ func (d *applicationDataSource) Schema(_ context.Context, _ datasource.SchemaReq
 	}
 	attrs["url"] = schema.StringAttribute{
 		Description: "Application URL to look up. Exactly one of `id` and `url` is required. Matching ignores " +
-			"scheme and host case and a trailing slash, and fails unless exactly one application matches.",
+			"the case of the scheme and host, and a trailing slash, and fails unless exactly one application matches.",
 		Optional: true,
 		Computed: true,
 	}
