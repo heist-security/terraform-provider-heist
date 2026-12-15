@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
@@ -183,8 +182,8 @@ func (r *applicationDocumentationResource) Create(ctx context.Context, req resou
 		return
 	}
 	body := heist.AddApplicationDocumentationJSONRequestBody{Context: plan.Context.ValueStringPointer()}
+	// The API infers the documentation type from url or content.
 	if plan.File.IsNull() {
-		body.DocumentationType = heist.AddApplicationDocumentationJSONBodyDocumentationTypeUrl
 		body.Url = plan.URL.ValueStringPointer()
 	} else {
 		name := plan.File.ValueString()
@@ -196,13 +195,8 @@ func (r *applicationDocumentationResource) Create(ctx context.Context, req resou
 			resp.Diagnostics.AddAttributeError(path.Root("file"), "Unable to read documentation file", err.Error())
 			return
 		}
-		fileID, err := r.client.UploadApplicationDocumentation(ctx, filepath.Base(name), content)
-		if err != nil {
-			resp.Diagnostics.AddError("Unable to upload documentation file", err.Error())
-			return
-		}
-		body.DocumentationType = heist.AddApplicationDocumentationJSONBodyDocumentationTypeFile
-		body.FileId = &fileID
+		text := string(content)
+		body.Content = &text
 	}
 	res, err := r.client.AddApplicationDocumentationWithResponse(ctx, appID, body)
 	if err == nil && res.JSON201 == nil {

@@ -454,7 +454,7 @@ func (f *fakeAPI) checkLanes(ids map[string]string, want ...string) resource.Tes
 		credential := map[*credentialLink]string{}
 		var main string
 		for _, l := range f.appLinks(ids["app"]) {
-			lanes[*l.EntityId] = append(lanes[*l.EntityId], l)
+			lanes[l.EntityId] = append(lanes[l.EntityId], l)
 			for id, c := range f.creds {
 				for i := range c.Applications {
 					if &c.Applications[i] == l {
@@ -463,7 +463,7 @@ func (f *fakeAPI) checkLanes(ids map[string]string, want ...string) resource.Tes
 				}
 			}
 			if l.IsPrimary {
-				main = *l.EntityId
+				main = l.EntityId
 			}
 		}
 		var got []string
@@ -504,12 +504,12 @@ func (f *fakeAPI) linkOutside(ids map[string]string, name, laneOf string) {
 	var entity string
 	for _, l := range f.creds[ids[laneOf]].Applications {
 		if l.Id == ids["app"] {
-			entity = *l.EntityId
+			entity = l.EntityId
 		}
 	}
 	lvl := float32(-10)
 	c := f.creds[ids[name]]
-	c.Applications = append(c.Applications, credentialLink{EntityId: &entity, Id: ids["app"], RoleLevel: &lvl, Url: "https://app.example.com/"})
+	c.Applications = append(c.Applications, credentialLink{EntityId: entity, Id: ids["app"], RoleLevel: &lvl, Url: "https://app.example.com/"})
 }
 
 func (f *fakeAPI) resetLinkCalls() {

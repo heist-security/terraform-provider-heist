@@ -199,7 +199,7 @@ func credentialData(ctx context.Context, cred heist.Credential) (credentialDataM
 			URL:       types.StringValue(app.Url),
 			IsPrimary: types.BoolValue(app.IsPrimary),
 			RoleLevel: int64Pointer(app.RoleLevel),
-			EntityID:  types.StringPointerValue(app.EntityId),
+			EntityID:  types.StringValue(app.EntityId),
 		}
 	}
 	return m, diags

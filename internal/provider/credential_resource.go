@@ -43,7 +43,7 @@ const importedKey = "imported"
 var createMu sync.Mutex
 
 // credentialBlocks maps each credential type to the block holding its sign-in
-// payload. GOOGLE has no payload and the anon block is optional.
+// payload. GOOGLE has no payload.
 var credentialBlocks = map[string]string{
 	"BASIC":                     "basic",
 	"HTTP_BASIC":                "basic",
@@ -56,7 +56,6 @@ var credentialBlocks = map[string]string{
 	"OAUTH2_CLIENT_CREDENTIALS": "oauth2",
 	"CUSTOM":                    "custom",
 	"STATIC_COOKIE":             "static_cookie",
-	"ANON":                      "anon",
 }
 
 func newCredentialResource() resource.Resource {
@@ -83,7 +82,6 @@ type credentialModel struct {
 	OAuth2                 *oauth2Model       `tfsdk:"oauth2"`
 	Custom                 *customModel       `tfsdk:"custom"`
 	StaticCookie           *staticCookieModel `tfsdk:"static_cookie"`
-	Anon                   *anonModel         `tfsdk:"anon"`
 	AcceptedInvite         types.Bool         `tfsdk:"accepted_invite"`
 	Hint                   types.Object       `tfsdk:"hint"`
 }
@@ -151,10 +149,6 @@ type staticCookieModel struct {
 	ValueWOVersion types.Int64  `tfsdk:"value_wo_version"`
 }
 
-type anonModel struct {
-	Username types.String `tfsdk:"username"`
-}
-
 func (r *credentialResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_credential"
 }
@@ -200,7 +194,7 @@ func (r *credentialResource) Schema(_ context.Context, _ resource.SchemaRequest,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"type": schema.StringAttribute{
-				Description:   "Sign-in method: " + strings.Join(typeNames, ", ") + ". Set the matching block; GOOGLE has none and `anon` is optional.",
+				Description:   "Sign-in method: " + strings.Join(typeNames, ", ") + ". Set the matching block; GOOGLE has none.",
 				Required:      true,
 				PlanModifiers: replace,
 				Validators:    []validator.String{stringvalidator.OneOf(typeNames...)},
@@ -355,12 +349,6 @@ func (r *credentialResource) Schema(_ context.Context, _ resource.SchemaRequest,
 					"value_wo_version": version("Change to send `value_wo` again, which replaces the credential."),
 				},
 			},
-			"anon": schema.SingleNestedBlock{
-				Description: "Anonymous access, for ANON credentials. Optional.",
-				Attributes: map[string]schema.Attribute{
-					"username": schema.StringAttribute{Description: "Display name.", Optional: true, PlanModifiers: replace},
-				},
-			},
 		},
 	}
 }
@@ -380,14 +368,14 @@ func (r *credentialResource) ValidateConfig(ctx context.Context, req resource.Va
 	if !ok {
 		return // Reported by the type validator.
 	}
-	for _, block := range []string{"basic", "email", "microsoft", "sms", "bank_id", "api_key", "oauth2", "custom", "static_cookie", "anon"} {
+	for _, block := range []string{"basic", "email", "microsoft", "sms", "bank_id", "api_key", "oauth2", "custom", "static_cookie"} {
 		var v types.Object
 		resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(block), &v)...)
 		if v.IsUnknown() {
 			continue
 		}
 		switch {
-		case block == want && v.IsNull() && block != "anon":
+		case block == want && v.IsNull():
 			resp.Diagnostics.AddAttributeError(path.Root(block), "Missing credential block",
 				fmt.Sprintf("A %s credential needs a %s block, even an empty one.", credentialType.ValueString(), block))
 		case block != want && !v.IsNull():
@@ -476,28 +464,29 @@ func (r *credentialResource) Create(ctx context.Context, req resource.CreateRequ
 }
 
 // createBody builds the create request. Plan values are used for everything
-// except write-only secrets, which only the configuration has.
+// except write-only secrets, which only the configuration has. The request is
+// a union with one member per credential type; each repeats the shared fields.
 func (r *credentialResource) createBody(ctx context.Context, plan, config credentialModel) (heist.CreateCredentialJSONRequestBody, diag.Diagnostics) {
 	var diags diag.Diagnostics
-	body := heist.CreateCredentialJSONRequestBody{
-		Type: heist.CreateCredentialJSONBodyType(plan.Type.ValueString()),
-		// Without applicationIds the API links every in-scope root
-		// application. Links are managed separately.
-		ApplicationIds: &[]uuid.UUID{},
-		LoginUrl:       plan.LoginURL.ValueStringPointer(),
-		Instructions:   plan.Instructions.ValueStringPointer(),
+	// Without applicationIds the API links every in-scope root
+	// application. Links are managed separately.
+	appIDs := &[]uuid.UUID{}
+	loginURL, instructions := plan.LoginURL.ValueStringPointer(), plan.Instructions.ValueStringPointer()
+	var headers *[]struct {
+		Name  string `json:"name"`
+		Value string `json:"value"`
 	}
-	headers, d := nameValues(ctx, config.CustomHeaders)
+	nvs, d := nameValues(ctx, config.CustomHeaders)
 	diags.Append(d...)
-	if len(headers) > 0 {
+	if len(nvs) > 0 {
 		h := make([]struct {
 			Name  string `json:"name"`
 			Value string `json:"value"`
-		}, len(headers))
-		for i, nv := range headers {
+		}, len(nvs))
+		for i, nv := range nvs {
 			h[i].Name, h[i].Value = nv.Name.ValueString(), nv.ValueWO.ValueString()
 		}
-		body.CustomHeaders = &h
+		headers = &h
 	}
 
 	// Request generated values only when needed, and at most once.
@@ -538,60 +527,62 @@ func (r *credentialResource) createBody(ctx context.Context, plan, config creden
 		return options.PhoneNumbers[0]
 	}
 
-	switch {
-	case plan.Basic != nil:
-		body.Basic = &struct {
-			Password string `json:"password"`
-			Username string `json:"username"`
-		}{Username: plan.Basic.Username.ValueString(), Password: config.Basic.PasswordWO.ValueString()}
-	case plan.Email != nil:
-		body.Email = &struct {
-			Email string `json:"email"`
-		}{Email: generatedEmail(plan.Email.Email)}
-	case plan.Microsoft != nil:
-		body.Microsoft = &struct {
-			Email string `json:"email"`
-		}{Email: generatedEmail(plan.Microsoft.Email)}
-	case plan.SMS != nil:
-		body.Sms = &struct {
-			Phone       string  `json:"phone"`
-			PhonePrefix *string `json:"phonePrefix"`
-		}{Phone: generatedPhone(plan.SMS.Phone), PhonePrefix: knownStringPointer(plan.SMS.PhonePrefix)}
-	case plan.BankID != nil:
-		body.BankId = &struct {
-			Otp      string `json:"otp"`
-			Password string `json:"password"`
-			Username string `json:"username"`
-		}{Username: plan.BankID.Username.ValueString(), Password: config.BankID.PasswordWO.ValueString(), Otp: config.BankID.OTPWO.ValueString()}
-	case plan.APIKey != nil:
-		body.ApiKey = &struct {
-			ApiKey       string  `json:"apiKey"`
-			HeaderName   string  `json:"headerName"`
-			HeaderPrefix *string `json:"headerPrefix"`
-		}{ApiKey: config.APIKey.APIKeyWO.ValueString(), HeaderName: plan.APIKey.HeaderName.ValueString(), HeaderPrefix: plan.APIKey.HeaderPrefix.ValueStringPointer()}
-	case plan.OAuth2 != nil:
+	var body heist.CreateCredentialJSONBody
+	var err error
+	switch t := plan.Type.ValueString(); t {
+	case "BASIC":
+		v := heist.CreateBasicCredential{Type: heist.CreateBasicCredentialTypeBASIC,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.Basic.Username, v.Basic.Password = plan.Basic.Username.ValueString(), config.Basic.PasswordWO.ValueString()
+		err = body.FromCreateBasicCredential(v)
+	case "HTTP_BASIC":
+		v := heist.CreateHttpBasicCredential{Type: heist.CreateHttpBasicCredentialTypeHTTPBASIC,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.Basic.Username, v.Basic.Password = plan.Basic.Username.ValueString(), config.Basic.PasswordWO.ValueString()
+		err = body.FromCreateHttpBasicCredential(v)
+	case "EMAIL":
+		v := heist.CreateEmailCredential{Type: heist.CreateEmailCredentialTypeEMAIL,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.Email.Email = generatedEmail(plan.Email.Email)
+		err = body.FromCreateEmailCredential(v)
+	case "MICROSOFT":
+		v := heist.CreateMicrosoftCredential{Type: heist.CreateMicrosoftCredentialTypeMICROSOFT,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.Microsoft.Email = generatedEmail(plan.Microsoft.Email)
+		err = body.FromCreateMicrosoftCredential(v)
+	case "GOOGLE":
+		err = body.FromCreateGoogleCredential(heist.CreateGoogleCredential{Type: heist.CreateGoogleCredentialTypeGOOGLE,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers})
+	case "SMS":
+		v := heist.CreateSmsCredential{Type: heist.CreateSmsCredentialTypeSMS,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.Sms.Phone, v.Sms.PhonePrefix = generatedPhone(plan.SMS.Phone), knownStringPointer(plan.SMS.PhonePrefix)
+		err = body.FromCreateSmsCredential(v)
+	case "BANK_ID":
+		v := heist.CreateBankIdCredential{Type: heist.CreateBankIdCredentialTypeBANKID,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.BankId.Username = plan.BankID.Username.ValueString()
+		v.BankId.Password, v.BankId.Otp = config.BankID.PasswordWO.ValueString(), config.BankID.OTPWO.ValueString()
+		err = body.FromCreateBankIdCredential(v)
+	case "API_KEY":
+		v := heist.CreateApiKeyCredential{Type: heist.CreateApiKeyCredentialTypeAPIKEY,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.ApiKey.ApiKey = config.APIKey.APIKeyWO.ValueString()
+		v.ApiKey.HeaderName, v.ApiKey.HeaderPrefix = plan.APIKey.HeaderName.ValueString(), plan.APIKey.HeaderPrefix.ValueStringPointer()
+		err = body.FromCreateApiKeyCredential(v)
+	case "OAUTH2_CLIENT_CREDENTIALS":
 		o := plan.OAuth2
-		body.Oauth2 = &struct {
-			ClientAuthMethod *heist.CreateCredentialJSONBodyOauth2ClientAuthMethod `json:"clientAuthMethod,omitempty"`
-			ClientId         string                                                `json:"clientId"`
-			ClientSecret     string                                                `json:"clientSecret"`
-			HeaderName       *string                                               `json:"headerName"`
-			HeaderPrefix     *string                                               `json:"headerPrefix"`
-			Scope            *string                                               `json:"scope"`
-			TokenUrl         string                                                `json:"tokenUrl"`
-		}{
-			ClientId:     o.ClientID.ValueString(),
-			ClientSecret: config.OAuth2.ClientSecretWO.ValueString(),
-			TokenUrl:     o.TokenURL.ValueString(),
-			Scope:        o.Scope.ValueStringPointer(),
-			HeaderName:   o.HeaderName.ValueStringPointer(),
-			HeaderPrefix: o.HeaderPrefix.ValueStringPointer(),
-		}
+		v := heist.CreateOAuth2ClientCredentialsCredential{Type: heist.CreateOAuth2ClientCredentialsCredentialTypeOAUTH2CLIENTCREDENTIALS,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.Oauth2.ClientId, v.Oauth2.ClientSecret = o.ClientID.ValueString(), config.OAuth2.ClientSecretWO.ValueString()
+		v.Oauth2.TokenUrl, v.Oauth2.Scope = o.TokenURL.ValueString(), o.Scope.ValueStringPointer()
+		v.Oauth2.HeaderName, v.Oauth2.HeaderPrefix = o.HeaderName.ValueStringPointer(), o.HeaderPrefix.ValueStringPointer()
 		if !o.ClientAuthMethod.IsNull() {
-			m := heist.CreateCredentialJSONBodyOauth2ClientAuthMethod(o.ClientAuthMethod.ValueString())
-			body.Oauth2.ClientAuthMethod = &m
+			m := heist.CreateOAuth2ClientCredentialsCredentialOauth2ClientAuthMethod(o.ClientAuthMethod.ValueString())
+			v.Oauth2.ClientAuthMethod = &m
 		}
-	case plan.Custom != nil:
+		err = body.FromCreateOAuth2ClientCredentialsCredential(v)
+	case "CUSTOM":
 		secrets, d := nameValues(ctx, config.Custom.Secrets)
 		diags.Append(d...)
 		customSecrets := make([]struct {
@@ -602,7 +593,9 @@ func (r *credentialResource) createBody(ctx context.Context, plan, config creden
 			customSecrets[i].Name, customSecrets[i].Value = nv.Name.ValueString(), nv.ValueWO.ValueString()
 		}
 		email := generatedEmail(plan.Custom.Email)
-		body.Custom = &struct {
+		v := heist.CreateCustomCredential{Type: heist.CreateCustomCredentialTypeCUSTOM,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.Custom = &struct {
 			Email   *string `json:"email,omitempty"`
 			Phone   *string `json:"phone"`
 			Secrets *[]struct {
@@ -610,17 +603,19 @@ func (r *credentialResource) createBody(ctx context.Context, plan, config creden
 				Value string `json:"value"`
 			} `json:"secrets,omitempty"`
 		}{Email: &email, Phone: knownStringPointer(plan.Custom.Phone), Secrets: &customSecrets}
-	case plan.StaticCookie != nil:
-		body.StaticCookie = &struct {
-			Name  string `json:"name"`
-			Value string `json:"value"`
-		}{Name: plan.StaticCookie.Name.ValueString(), Value: config.StaticCookie.ValueWO.ValueString()}
-	case plan.Anon != nil:
-		body.Anon = &struct {
-			Username *string `json:"username"`
-		}{Username: plan.Anon.Username.ValueStringPointer()}
+		err = body.FromCreateCustomCredential(v)
+	case "STATIC_COOKIE":
+		v := heist.CreateStaticCookieCredential{Type: heist.CreateStaticCookieCredentialTypeSTATICCOOKIE,
+			ApplicationIds: appIDs, LoginUrl: loginURL, Instructions: instructions, CustomHeaders: headers}
+		v.StaticCookie.Name, v.StaticCookie.Value = plan.StaticCookie.Name.ValueString(), config.StaticCookie.ValueWO.ValueString()
+		err = body.FromCreateStaticCookieCredential(v)
+	default:
+		err = fmt.Errorf("unsupported credential type %q", t)
 	}
-	return body, diags
+	if err != nil {
+		diags.AddError("Unable to build the credential request", err.Error())
+	}
+	return heist.CreateCredentialJSONRequestBody(body), diags
 }
 
 func (r *credentialResource) creationOptions(ctx context.Context) (*struct {
@@ -881,12 +876,6 @@ func credentialState(ctx context.Context, cred heist.Credential, prior credentia
 		m.StaticCookie = &staticCookieModel{Name: str(h.CookieName), ValueWO: types.StringNull()}
 		if prior.StaticCookie != nil {
 			m.StaticCookie.ValueWOVersion = prior.StaticCookie.ValueWOVersion
-		}
-	case heist.CredentialTypeANON:
-		// The block is optional, so keep it absent unless configured or
-		// the API reports a username.
-		if prior.Anon != nil || h.Username != nil {
-			m.Anon = &anonModel{Username: str(h.Username)}
 		}
 	}
 	return m, diags

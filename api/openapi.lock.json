@@ -1,5 +1,4 @@
 {
-  "version": "2.34.0",
-  "url": "https://openapi.heist.security/2.34.0/openapi.json",
-  "sha256": "3da354c9676089d1e444b3dc82b9128569599c0a26282e3986f213dd6dfe2fdf"
+  "url": "https://openapi.heist.security/latest.json",
+  "sha256": "53fb2c5fadf4e90993c2de4e71037c9dd74b796cd4ccb1a8906d43dcbdec9700"
 }

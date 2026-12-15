@@ -502,8 +502,8 @@ func (r *applicationCredentialsResource) link(ctx context.Context, appID uuid.UU
 		return diags
 	}
 	for _, a := range res.JSON200.Applications {
-		if strings.EqualFold(a.Id, appID.String()) && a.EntityId != nil {
-			*entityID = *a.EntityId
+		if strings.EqualFold(a.Id, appID.String()) && a.EntityId != "" {
+			*entityID = a.EntityId
 		}
 	}
 	return diags
@@ -568,10 +568,7 @@ func (r *applicationCredentialsResource) lanes(ctx context.Context, appID uuid.U
 			if !strings.EqualFold(a.Id, appID.String()) {
 				continue
 			}
-			entity := ""
-			if a.EntityId != nil {
-				entity = *a.EntityId
-			}
+			entity := a.EntityId
 			if byEntity[entity] == nil {
 				byEntity[entity] = &lane{entityID: entity}
 			}
