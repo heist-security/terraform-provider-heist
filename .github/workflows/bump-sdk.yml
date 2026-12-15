@@ -7,6 +7,11 @@ name: Bump SDK
 #
 # The PR is pushed and opened with the release App's token: a PR opened with
 # GITHUB_TOKEN starts no workflows, so its required checks would never run.
+#
+# The job waits for the checks, then merges as the App, which may bypass the
+# review rule. Auto-merge would not use that bypass and would wait for a
+# review. The required checks have no bypass, and a failing check fails this
+# job and leaves the PR open for a person.
 on:
   schedule:
     - cron: "17 * * * *"
@@ -21,8 +26,14 @@ concurrency:
 jobs:
   bump:
     runs-on: ubuntu-latest
+    # Waits for the PR's checks, a few minutes.
+    timeout-minutes: 20
     permissions:
       contents: read
+      # Read the PR's checks while waiting for them.
+      checks: read
+      pull-requests: read
+      statuses: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +67,7 @@ jobs:
         if: steps.bump.outputs.version != ''
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          CHECKS_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
           VERSION: ${{ steps.bump.outputs.version }}
@@ -81,4 +93,11 @@ jobs:
           url="$(gh pr create --head "$branch" \
             --title "fix(deps): update heist-go to $VERSION" \
             --body "Adopts [heist-go $VERSION](https://github.com/heist-security/heist-go/releases/tag/$VERSION) and copies its API contract (\`scripts/bump-sdk.sh\`). Merges when checks pass.")"
-          gh pr merge --auto --squash "$url"
+
+          # Wait for the checks to appear on the new PR, then for all of them
+          # to pass.
+          until [ "$(GH_TOKEN="$CHECKS_TOKEN" gh pr view "$url" --json statusCheckRollup --jq '.statusCheckRollup | length')" -gt 0 ]; do
+            sleep 10
+          done
+          GH_TOKEN="$CHECKS_TOKEN" gh pr checks "$url" --watch --fail-fast
+          gh pr merge "$url" --squash --admin
