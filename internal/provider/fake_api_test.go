@@ -3,7 +3,6 @@ package provider
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"math"
 	"net/http"
@@ -39,8 +38,8 @@ type fakeAPI struct {
 	domains map[string]*fakeDomain
 	// docs holds application documentation by ID.
 	docs map[string]*heist.ApplicationDocumentation
-	// uploads holds documentation files PUT to signed upload URLs, by file
-	// ID. A nil value is an upload URL that hasn't received a file.
+	// uploads holds the content of file documentation sent to the API, by
+	// documentation ID, including documentation deleted since.
 	uploads map[string][]byte
 	// repos are the repositories visible through connected git providers,
 	// seeded by tests with their default branch.
@@ -109,7 +108,6 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 	mux.HandleFunc("POST /applications/{id}/credential-order", f.reorderCredentials)
 	mux.HandleFunc("POST /applications/{id}/git-repository", f.attachGitRepository)
 	mux.HandleFunc("DELETE /applications/{id}/git-repository", f.detachGitRepository)
-	mux.HandleFunc("POST /applications/documentation-upload", f.createDocumentationUploadURL)
 	mux.HandleFunc("POST /applications/{id}/documentation", f.addDocumentation)
 	mux.HandleFunc("DELETE /applications/{id}/documentation/{documentationId}", f.deleteDocumentation)
 	mux.HandleFunc("GET /code-review-repositories", f.listCodeReviewRepositories)
@@ -139,10 +137,6 @@ func newFakeAPI(t *testing.T) *fakeAPI {
 		defer f.mu.Unlock()
 		if r.Method == http.MethodPost && r.URL.Path == "/oauth2/token" {
 			f.token(w, r)
-			return
-		}
-		if fileID, ok := strings.CutPrefix(r.URL.Path, "/storage/"); ok && r.Method == http.MethodPut {
-			f.storeUpload(w, r, fileID)
 			return
 		}
 		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -448,35 +442,6 @@ func ptrValue(s *string) string {
 	return *s
 }
 
-func (f *fakeAPI) createDocumentationUploadURL(w http.ResponseWriter, r *http.Request) {
-	var body heist.CreateApplicationDocumentationUploadUrlJSONBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Filename == "" || body.ContentLength < 1 {
-		writeError(w, http.StatusBadRequest, "invalid")
-		return
-	}
-	fileID := uuid.NewString()
-	f.uploads[fileID] = nil
-	writeJSON(w, http.StatusOK, map[string]any{
-		"fileId":          fileID,
-		"uploadUrl":       f.url + "/storage/" + fileID,
-		"expiresAt":       "2026-11-23T01:00:00Z",
-		"requiredHeaders": []map[string]string{{"name": "Content-Type", "value": "application/octet-stream"}},
-	})
-}
-
-// storeUpload accepts a file PUT to a signed upload URL. Like storage, it
-// needs the required headers and not a Heist access token.
-func (f *fakeAPI) storeUpload(w http.ResponseWriter, r *http.Request, fileID string) {
-	content, ok := f.uploads[fileID]
-	if !ok || content != nil || r.Header.Get("Authorization") != "" ||
-		r.Header.Get("Content-Type") != "application/octet-stream" {
-		w.WriteHeader(http.StatusForbidden)
-		return
-	}
-	f.uploads[fileID], _ = io.ReadAll(r.Body)
-	w.WriteHeader(http.StatusOK)
-}
-
 func (f *fakeAPI) addDocumentation(w http.ResponseWriter, r *http.Request) {
 	appID := r.PathValue("id")
 	if _, ok := f.apps[appID]; !ok {
@@ -488,30 +453,20 @@ func (f *fakeAPI) addDocumentation(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	var docType heist.AddApplicationDocumentationJSONBodyDocumentationType
-	if body.DocumentationType != nil {
-		docType = *body.DocumentationType
-	}
-	switch docType {
-	case heist.AddApplicationDocumentationJSONBodyDocumentationTypeUrl:
-		if body.Url == nil || body.FileId != nil {
-			writeError(w, http.StatusBadRequest, "invalid")
-			return
-		}
-	case heist.AddApplicationDocumentationJSONBodyDocumentationTypeFile:
-		if body.FileId == nil || body.Url != nil || f.uploads[*body.FileId] == nil {
-			writeError(w, http.StatusBadRequest, "invalid")
-			return
-		}
-	default:
+	// Like the API, take exactly one of url and content and infer the type.
+	if (body.Url == nil) == (body.Content == nil) || body.DocumentationType != nil {
 		writeError(w, http.StatusBadRequest, "invalid")
 		return
+	}
+	docType := heist.ApplicationDocumentationDocumentationTypeUrl
+	if body.Content != nil {
+		docType = heist.ApplicationDocumentationDocumentationTypeFile
 	}
 	f.documentationAdds++
 	doc := &heist.ApplicationDocumentation{
 		Id:                uuid.NewString(),
 		ApplicationId:     appID,
-		DocumentationType: heist.ApplicationDocumentationDocumentationType(docType),
+		DocumentationType: docType,
 		Url:               body.Url,
 		Context:           body.Context,
 		Status:            heist.ApplicationDocumentationStatusPending,
@@ -519,6 +474,9 @@ func (f *fakeAPI) addDocumentation(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt:         "2026-11-23T00:00:00Z",
 	}
 	f.docs[doc.Id] = doc
+	if body.Content != nil {
+		f.uploads[doc.Id] = []byte(*body.Content)
+	}
 	writeJSON(w, http.StatusCreated, map[string]any{"documentation": doc, "workflowId": "workflow-" + doc.Id})
 }
 
