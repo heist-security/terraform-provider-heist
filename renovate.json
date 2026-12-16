@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
+  "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests", "group:all"],
   "minimumReleaseAge": "7 days",
   "enabledManagers": ["gomod", "github-actions"],
   "internalChecksFilter": "strict",
@@ -27,10 +27,6 @@
       "description": "heist-go bumps must also copy the SDK's API contract, which the hosted Renovate app can't do. A scheduled workflow runs scripts/bump-sdk.sh instead.",
       "matchPackageNames": ["github.com/heist-security/heist-go"],
       "enabled": false
-    },
-    {
-      "groupName": "github-actions",
-      "matchManagers": ["github-actions"]
     },
     {
       "matchUpdateTypes": ["major"],
