@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests"],
+  "extends": ["config:recommended", ":dependencyDashboard", "helpers:pinGitHubActionDigests", "group:all"],
   "minimumReleaseAge": "7 days",
   "enabledManagers": ["gomod", "github-actions"],
   "internalChecksFilter": "strict",
@@ -9,14 +9,7 @@
   "schedule": ["every weekday"],
   "prConcurrentLimit": 5,
   "prHourlyLimit": 0,
-  "separateMajorMinor": false,
   "packageRules": [
-    {
-      "description": "Bundle every update into one PR.",
-      "groupName": "all dependencies",
-      "groupSlug": "all",
-      "matchPackageNames": ["*"]
-    },
     {
       "description": "Raise the go directive deliberately, not through dependency updates.",
       "matchManagers": ["gomod"],
