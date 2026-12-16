@@ -9,7 +9,14 @@
   "schedule": ["every weekday"],
   "prConcurrentLimit": 5,
   "prHourlyLimit": 0,
+  "separateMajorMinor": false,
   "packageRules": [
+    {
+      "description": "Bundle every update into one PR.",
+      "groupName": "all dependencies",
+      "groupSlug": "all",
+      "matchPackageNames": ["*"]
+    },
     {
       "description": "Raise the go directive deliberately, not through dependency updates.",
       "matchManagers": ["gomod"],
@@ -27,10 +34,6 @@
       "description": "heist-go bumps must also copy the SDK's API contract, which the hosted Renovate app can't do. A scheduled workflow runs scripts/bump-sdk.sh instead.",
       "matchPackageNames": ["github.com/heist-security/heist-go"],
       "enabled": false
-    },
-    {
-      "groupName": "github-actions",
-      "matchManagers": ["github-actions"]
     },
     {
       "matchUpdateTypes": ["major"],
