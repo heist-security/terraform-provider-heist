@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Heist External API",
-    "version": "2026-12-11",
+    "version": "2026-12-16",
     "description": "Create an OAuth app in Settings → OAuth apps and send its access token in the Authorization: Bearer <token> header. Exchange the app's client ID and secret for access tokens at https://identity.heist.security/oauth2/token using the OAuth 2.0 client_credentials grant. Requests are scoped to the app's workspace and permissions. A user's access token from `heist login` in the Heist CLI is also accepted; it acts as that user in their active workspace, with their role."
   },
   "tags": [
@@ -911,7 +911,8 @@
             "enum": [
               "CROSS_WORKSPACE_TESTING",
               "AUTHENTICATION",
-              "EXPLORATION"
+              "EXPLORATION",
+              "SYSTEM"
             ]
           },
           "instructions": {
@@ -1593,6 +1594,18 @@
               ],
               "additionalProperties": false
             }
+          },
+          "google": {
+            "type": "object",
+            "properties": {
+              "email": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "email"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -2782,6 +2795,187 @@
         ],
         "additionalProperties": false
       },
+      "AdvisoryScan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "applicationUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scannedAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "failed",
+              "skipped"
+            ],
+            "description": "complete: every check ran. failed: the scan did not finish, which is not evidence the application is unaffected. skipped: the application could not be scanned, e.g. out of scope or unverified."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "advisoryCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of security advisories whose check ran."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Findings the scan reported that are visible to this caller. Matches stay hidden until validated."
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "applicationUrl",
+          "scannedAt",
+          "status",
+          "error",
+          "advisoryCount",
+          "findings"
+        ],
+        "additionalProperties": false
+      },
+      "AdvisoryScanDetail": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "applicationUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scannedAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "failed",
+              "skipped"
+            ],
+            "description": "complete: every check ran. failed: the scan did not finish, which is not evidence the application is unaffected. skipped: the application could not be scanned, e.g. out of scope or unverified."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "advisoryCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Number of security advisories whose check ran."
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Findings the scan reported that are visible to this caller. Matches stay hidden until validated."
+          },
+          "advisories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Advisory"
+            },
+            "description": "The security advisories whose check ran, newest first."
+          }
+        },
+        "required": [
+          "id",
+          "applicationId",
+          "applicationUrl",
+          "scannedAt",
+          "status",
+          "error",
+          "advisoryCount",
+          "findings",
+          "advisories"
+        ],
+        "additionalProperties": false
+      },
+      "Advisory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "CVE or other advisory identifier."
+          },
+          "title": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "published": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "published",
+          "url"
+        ],
+        "additionalProperties": false
+      },
       "PentestTimeWindow": {
         "type": "object",
         "properties": {
@@ -2843,7 +3037,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 24,
-            "description": "End hour, exclusive. 24 means end of day and is returned as 0. An end before the start runs past midnight."
+            "description": "End hour, exclusive. 0 and 24 both mean end of day, which is returned as 24. An end before the start runs past midnight."
           },
           "timezone": {
             "type": "string",
@@ -2868,6 +3062,7 @@
               "ON_DEMAND",
               "DAILY",
               "WEEKLY",
+              "BIWEEKLY",
               "MONTHLY",
               "QUARTERLY"
             ],
@@ -2879,6 +3074,7 @@
               "ON_DEMAND",
               "DAILY",
               "WEEKLY",
+              "BIWEEKLY",
               "MONTHLY",
               "QUARTERLY"
             ],
@@ -2904,6 +3100,7 @@
               "ON_DEMAND",
               "DAILY",
               "WEEKLY",
+              "BIWEEKLY",
               "MONTHLY",
               "QUARTERLY"
             ],
@@ -3564,6 +3761,82 @@
           "applicationId",
           "findingId",
           "repository"
+        ],
+        "additionalProperties": false
+      },
+      "Report": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "finalized"
+            ]
+          },
+          "reportType": {
+            "type": "string",
+            "enum": [
+              "internal",
+              "customer_facing",
+              "attestation_letter"
+            ]
+          },
+          "exportFolderId": {
+            "type": "string"
+          },
+          "scopeApplicationId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scopeApplicationIds": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scopeName": {
+            "description": "Name of the report scope this export was generated for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lastVersionAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "reportType",
+          "exportFolderId",
+          "scopeApplicationId",
+          "scopeName",
+          "createdAt",
+          "lastVersionAt"
         ],
         "additionalProperties": false
       },
@@ -5153,383 +5426,420 @@
       "InboxItem": {
         "oneOf": [
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "finding"
-              },
-              "finding": {
-                "$ref": "#/components/schemas/InboxFinding"
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "finding"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxFindingItem"
           },
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "minor-findings"
-              },
-              "findings": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/InboxFinding"
-                }
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "findings"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxMinorFindingsItem"
           },
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "applications"
-              },
-              "applications": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/InboxApplication"
-                }
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "applications"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxApplicationsItem"
           },
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "domain-verification"
-              },
-              "domainId": {
-                "type": "string"
-              },
-              "domain": {
-                "type": "string"
-              },
-              "applications": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/InboxApplication"
-                }
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "domainId",
-              "domain",
-              "applications"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxDomainVerificationItem"
           },
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "tickets"
-              },
-              "tickets": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/InboxTicket"
-                }
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "tickets"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxTicketsItem"
           },
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "github-access"
-              },
-              "repositories": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "owner": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "accessFailed": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "owner",
-                    "name",
-                    "accessFailed"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "repositories"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxGithubAccessItem"
           },
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "first-pentest"
-              },
-              "blockedBy": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "enum": [
-                      "credential_invite_pending"
-                    ]
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "blockedBy"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxFirstPentestItem"
           },
           {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "at": {
-                "type": "string"
-              },
-              "readKey": {
-                "type": "string"
-              },
-              "memberIds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              },
-              "kind": {
-                "type": "string",
-                "const": "monitoring-questions"
-              },
-              "cases": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "title": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    },
-                    "severity": {
-                      "type": "string"
-                    },
-                    "question": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "title",
-                    "description",
-                    "severity",
-                    "question",
-                    "createdAt"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            },
-            "required": [
-              "id",
-              "at",
-              "readKey",
-              "memberIds",
-              "kind",
-              "cases"
-            ],
-            "additionalProperties": false
+            "$ref": "#/components/schemas/InboxMonitoringQuestionsItem"
           }
-        ]
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "finding": "#/components/schemas/InboxFindingItem",
+            "minor-findings": "#/components/schemas/InboxMinorFindingsItem",
+            "applications": "#/components/schemas/InboxApplicationsItem",
+            "domain-verification": "#/components/schemas/InboxDomainVerificationItem",
+            "tickets": "#/components/schemas/InboxTicketsItem",
+            "github-access": "#/components/schemas/InboxGithubAccessItem",
+            "first-pentest": "#/components/schemas/InboxFirstPentestItem",
+            "monitoring-questions": "#/components/schemas/InboxMonitoringQuestionsItem"
+          }
+        }
+      },
+      "InboxFindingItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "finding"
+          },
+          "finding": {
+            "$ref": "#/components/schemas/InboxFinding"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "finding"
+        ],
+        "additionalProperties": false
+      },
+      "InboxMinorFindingsItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "minor-findings"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxFinding"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "findings"
+        ],
+        "additionalProperties": false
+      },
+      "InboxApplicationsItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "applications"
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxApplication"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "applications"
+        ],
+        "additionalProperties": false
+      },
+      "InboxDomainVerificationItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "domain-verification"
+          },
+          "domainId": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "applications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxApplication"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "domainId",
+          "domain",
+          "applications"
+        ],
+        "additionalProperties": false
+      },
+      "InboxTicketsItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "tickets"
+          },
+          "tickets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InboxTicket"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "tickets"
+        ],
+        "additionalProperties": false
+      },
+      "InboxGithubAccessItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "github-access"
+          },
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "owner": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "accessFailed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "owner",
+                "name",
+                "accessFailed"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "repositories"
+        ],
+        "additionalProperties": false
+      },
+      "InboxFirstPentestItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "first-pentest"
+          },
+          "blockedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "credential_invite_pending"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "blockedBy"
+        ],
+        "additionalProperties": false
+      },
+      "InboxMonitoringQuestionsItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string"
+          },
+          "readKey": {
+            "type": "string"
+          },
+          "memberIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "const": "monitoring-questions"
+          },
+          "cases": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "severity": {
+                  "type": "string"
+                },
+                "question": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "description",
+                "severity",
+                "question",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "readKey",
+          "memberIds",
+          "kind",
+          "cases"
+        ],
+        "additionalProperties": false
       },
       "InboxFinding": {
         "type": "object",
@@ -5937,6 +6247,7 @@
     "/applications/{id}": {
       "get": {
         "operationId": "get_application",
+        "summary": "Get application",
         "tags": [
           "Applications"
         ],
@@ -6021,6 +6332,7 @@
     "/applications/{id}/security-summary": {
       "get": {
         "operationId": "application_security_summary",
+        "summary": "Application security summary",
         "tags": [
           "Applications"
         ],
@@ -6125,6 +6437,7 @@
     "/applications": {
       "post": {
         "operationId": "create_application",
+        "summary": "Create application",
         "tags": [
           "Applications"
         ],
@@ -6276,6 +6589,7 @@
       },
       "get": {
         "operationId": "list_applications",
+        "summary": "List applications",
         "tags": [
           "Applications"
         ],
@@ -6315,11 +6629,7 @@
             "style": "form",
             "explode": true,
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -6329,11 +6639,7 @@
             "style": "form",
             "explode": true,
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -6343,11 +6649,7 @@
             "style": "form",
             "explode": true,
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -6470,6 +6772,7 @@
     "/applications/documentation-upload": {
       "post": {
         "operationId": "create_application_documentation_upload_url",
+        "summary": "Create application documentation upload url",
         "tags": [
           "Applications"
         ],
@@ -6608,6 +6911,7 @@
     "/applications/{id}/documentation": {
       "post": {
         "operationId": "add_application_documentation",
+        "summary": "Add application documentation",
         "tags": [
           "Applications"
         ],
@@ -6748,6 +7052,7 @@
     "/applications/{id}/documentation/{documentationId}/retry": {
       "post": {
         "operationId": "retry_application_documentation",
+        "summary": "Retry application documentation",
         "tags": [
           "Applications"
         ],
@@ -6855,6 +7160,7 @@
     "/applications/{id}/documentation/{documentationId}": {
       "delete": {
         "operationId": "delete_application_documentation",
+        "summary": "Delete application documentation",
         "tags": [
           "Applications"
         ],
@@ -6949,6 +7255,7 @@
     "/applications/{id}/scope": {
       "post": {
         "operationId": "update_application_scope",
+        "summary": "Update application scope",
         "tags": [
           "Applications"
         ],
@@ -7052,6 +7359,7 @@
     "/applications/scope": {
       "post": {
         "operationId": "update_application_scopes",
+        "summary": "Update application scopes",
         "tags": [
           "Applications"
         ],
@@ -7167,6 +7475,7 @@
     "/applications/{id}/scope-processing": {
       "get": {
         "operationId": "application_scope_processing",
+        "summary": "Application scope processing",
         "tags": [
           "Applications"
         ],
@@ -7296,6 +7605,7 @@
     "/applications/{id}/git-repository": {
       "post": {
         "operationId": "attach_application_git_repository",
+        "summary": "Attach application git repository",
         "tags": [
           "Applications"
         ],
@@ -7425,6 +7735,7 @@
       },
       "delete": {
         "operationId": "detach_application_git_repository",
+        "summary": "Detach application git repository",
         "tags": [
           "Applications"
         ],
@@ -7509,6 +7820,7 @@
     "/scope/rules": {
       "get": {
         "operationId": "list_scope_rules",
+        "summary": "List scope rules",
         "tags": [
           "Domains and scope"
         ],
@@ -7583,6 +7895,7 @@
       },
       "post": {
         "operationId": "create_scope_rule",
+        "summary": "Create scope rule",
         "tags": [
           "Domains and scope"
         ],
@@ -7685,6 +7998,7 @@
     "/scope/rules/{id}": {
       "get": {
         "operationId": "get_scope_rule",
+        "summary": "Get scope rule",
         "tags": [
           "Domains and scope"
         ],
@@ -7767,6 +8081,7 @@
       },
       "delete": {
         "operationId": "delete_scope_rule",
+        "summary": "Delete scope rule",
         "tags": [
           "Domains and scope"
         ],
@@ -7861,6 +8176,7 @@
     "/domains": {
       "get": {
         "operationId": "list_domains",
+        "summary": "List domains",
         "tags": [
           "Domains and scope"
         ],
@@ -7937,6 +8253,7 @@
     "/domains/verification-status": {
       "get": {
         "operationId": "domain_verification_status",
+        "summary": "Domain verification status",
         "tags": [
           "Domains and scope"
         ],
@@ -8030,6 +8347,7 @@
     "/domains/{id}": {
       "get": {
         "operationId": "get_domain",
+        "summary": "Get domain",
         "tags": [
           "Domains and scope"
         ],
@@ -8114,6 +8432,7 @@
     "/domains/{id}/auto-include": {
       "post": {
         "operationId": "update_domain_auto_include",
+        "summary": "Update domain auto include",
         "tags": [
           "Domains and scope"
         ],
@@ -8217,10 +8536,11 @@
     "/domains/{id}/verification-challenge": {
       "get": {
         "operationId": "get_domain_verification_challenge",
+        "summary": "Get domain verification challenge",
         "tags": [
           "Domains and scope"
         ],
-        "description": "Read the existing TXT challenge without issuing or changing it. Returns null when no challenge has been issued.",
+        "description": "Read the existing TXT challenge without issuing or changing it. Returns 404 when no challenge has been issued; issue one with request_domain_verification.",
         "x-required-role": "ADMIN",
         "parameters": [
           {
@@ -8240,14 +8560,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/DomainVerificationChallenge"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainVerificationChallenge"
                 }
               }
             }
@@ -8306,6 +8619,7 @@
       },
       "post": {
         "operationId": "request_domain_verification",
+        "summary": "Request domain verification",
         "tags": [
           "Domains and scope"
         ],
@@ -8390,6 +8704,7 @@
     "/domains/{id}/verify": {
       "post": {
         "operationId": "verify_domain",
+        "summary": "Verify domain",
         "tags": [
           "Domains and scope"
         ],
@@ -8474,6 +8789,7 @@
     "/onboarding": {
       "get": {
         "operationId": "get_onboarding_status",
+        "summary": "Get onboarding status",
         "tags": [
           "Workspace"
         ],
@@ -8600,6 +8916,7 @@
     "/onboarding/complete": {
       "post": {
         "operationId": "complete_onboarding",
+        "summary": "Complete onboarding",
         "tags": [
           "Workspace"
         ],
@@ -8713,6 +9030,7 @@
     "/credentials": {
       "get": {
         "operationId": "list_credentials",
+        "summary": "List credentials",
         "tags": [
           "Credentials"
         ],
@@ -8787,10 +9105,11 @@
       },
       "post": {
         "operationId": "create_credential",
+        "summary": "Create credential",
         "tags": [
           "Credentials"
         ],
-        "description": "Create a credential using an existing sign-in method. When the login needs a secret the user knows (a password, API key, token or cookie), do not ask for it in chat; give the user a create_credential_entry_link link instead. Provide its matching payload; GOOGLE needs none. BASIC supports existing username/password accounts: basic.username may be a customer-owned email address and basic.password is the account password. Heist cannot read emails sent to addresses outside tester.heisthq.com. EMAIL is for email OTP or magic-link login and requires a Heist-controlled address on tester.heisthq.com. MICROSOFT uses a generated Heist email and SMS an available Heist phone, both from credential_creation_options. CUSTOM is signed in by Heist's custom authentication agent following your instructions: omit custom.email and custom.phone to have Heist assign a generated email and, while one is free, an SMS number, which the response returns in hint so the user can set up the account. In CUSTOM instructions refer to these as @EMAIL and @PHONE and to secrets as @NAME; put secret values only in custom.secrets, never in instructions. Omit applicationIds to link all in-scope roots, or send [] to create unassigned. isCrossWorkspace creates a separate tenant lane; entityId joins an existing lane. New credentials are appended at the least privileged position; use reorder_application_credentials to change the order.",
+        "description": "Create a credential using an existing sign-in method. When the login needs a secret the user knows (a password, API key, token or cookie), do not ask for it in chat; give the user a create_credential_entry_link link instead. Provide its matching payload. BASIC supports existing username/password accounts: basic.username may be a customer-owned email address and basic.password is the account password. Heist cannot read emails sent to addresses outside tester.heisthq.com. EMAIL is for email OTP or magic-link login and requires a Heist-controlled address on tester.heisthq.com. MICROSOFT uses a generated Heist email and SMS an available Heist phone, both from credential_creation_options. GOOGLE takes the same generated email, or omit google to have Heist assign one. CUSTOM is signed in by Heist's custom authentication agent following your instructions: omit custom.email and custom.phone to have Heist assign a generated email and, while one is free, an SMS number, which the response returns in hint so the user can set up the account. In CUSTOM instructions refer to these as @EMAIL and @PHONE and to secrets as @NAME; put secret values only in custom.secrets, never in instructions. Omit applicationIds to link all in-scope roots, or send [] to create unassigned. isCrossWorkspace creates a separate tenant lane; entityId joins an existing lane. New credentials are appended at the least privileged position; use reorder_application_credentials to change the order.",
         "x-required-role": "EDITOR",
         "parameters": [],
         "requestBody": {
@@ -8920,6 +9239,7 @@
     "/credentials/options": {
       "get": {
         "operationId": "credential_creation_options",
+        "summary": "Credential creation options",
         "tags": [
           "Credentials"
         ],
@@ -8950,18 +9270,7 @@
             "explode": true,
             "schema": {
               "default": false,
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "string",
-                  "enum": [
-                    "true",
-                    "false"
-                  ]
-                }
-              ]
+              "type": "boolean"
             }
           }
         ],
@@ -9051,6 +9360,7 @@
     "/credentials/{id}": {
       "get": {
         "operationId": "get_credential",
+        "summary": "Get credential",
         "tags": [
           "Credentials"
         ],
@@ -9133,6 +9443,7 @@
       },
       "delete": {
         "operationId": "delete_credential",
+        "summary": "Delete credential",
         "tags": [
           "Credentials"
         ],
@@ -9227,6 +9538,7 @@
     "/credentials/{id}/custom": {
       "post": {
         "operationId": "update_custom_credential",
+        "summary": "Update custom credential",
         "tags": [
           "Credentials"
         ],
@@ -9364,6 +9676,7 @@
     "/credentials/{id}/password": {
       "post": {
         "operationId": "set_credential_password",
+        "summary": "Set credential password",
         "tags": [
           "Credentials"
         ],
@@ -9468,6 +9781,7 @@
     "/credentials/entry-link": {
       "post": {
         "operationId": "create_credential_entry_link",
+        "summary": "Create credential entry link",
         "tags": [
           "Credentials"
         ],
@@ -9586,6 +9900,7 @@
     "/credentials/{id}/link": {
       "post": {
         "operationId": "link_credential",
+        "summary": "Link credential",
         "tags": [
           "Credentials"
         ],
@@ -9699,6 +10014,7 @@
     "/credentials/{id}/unlink": {
       "post": {
         "operationId": "unlink_credential",
+        "summary": "Unlink credential",
         "tags": [
           "Credentials"
         ],
@@ -9804,6 +10120,7 @@
     "/applications/{id}/credential-order": {
       "post": {
         "operationId": "reorder_application_credentials",
+        "summary": "Reorder application credentials",
         "tags": [
           "Applications"
         ],
@@ -9917,6 +10234,7 @@
     "/credentials/{id}/test": {
       "post": {
         "operationId": "test_credential",
+        "summary": "Test credential",
         "tags": [
           "Credentials"
         ],
@@ -10043,6 +10361,7 @@
       },
       "get": {
         "operationId": "get_credential_test",
+        "summary": "Get credential test",
         "tags": [
           "Credentials"
         ],
@@ -10196,6 +10515,7 @@
     "/applications/{id}/signup": {
       "post": {
         "operationId": "start_credential_signup",
+        "summary": "Start credential signup",
         "tags": [
           "Applications"
         ],
@@ -10328,6 +10648,7 @@
       },
       "get": {
         "operationId": "get_credential_signup",
+        "summary": "Get credential signup",
         "tags": [
           "Applications"
         ],
@@ -10521,10 +10842,11 @@
     "/reports": {
       "get": {
         "operationId": "list_reports",
+        "summary": "List reports",
         "tags": [
           "Reports"
         ],
-        "description": "List existing workspace reports, optionally selecting an exportId returned by generate_report. Report reads require a report-enabled plan; canceled customers retain access to their existing reports.",
+        "description": "List existing workspace reports, newest first, optionally selecting an exportId returned by generate_report. Report reads require a report-enabled plan; canceled customers retain access to their existing reports.",
         "x-required-role": "VIEWER",
         "parameters": [
           {
@@ -10548,80 +10870,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": "string"
-                      },
-                      "status": {
-                        "type": "string",
-                        "enum": [
-                          "draft",
-                          "finalized"
-                        ]
-                      },
-                      "reportType": {
-                        "type": "string",
-                        "enum": [
-                          "internal",
-                          "customer_facing",
-                          "attestation_letter"
-                        ]
-                      },
-                      "exportFolderId": {
-                        "type": "string"
-                      },
-                      "scopeApplicationId": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "scopeApplicationIds": {
-                        "anyOf": [
-                          {
-                            "type": "array",
-                            "items": {
-                              "type": "string"
-                            }
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "scopeName": {
-                        "description": "Name of the report scope this export was generated for.",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "lastVersionAt": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "title",
-                      "status",
-                      "reportType",
-                      "exportFolderId",
-                      "scopeApplicationId",
-                      "scopeName",
-                      "createdAt",
-                      "lastVersionAt"
-                    ],
-                    "additionalProperties": false
+                    "$ref": "#/components/schemas/Report"
                   }
                 }
               }
@@ -10681,6 +10930,7 @@
       },
       "post": {
         "operationId": "generate_report",
+        "summary": "Generate report",
         "tags": [
           "Reports"
         ],
@@ -10792,6 +11042,7 @@
     "/reports/{id}": {
       "get": {
         "operationId": "get_report",
+        "summary": "Get report",
         "tags": [
           "Reports"
         ],
@@ -10966,6 +11217,7 @@
     "/reports/{id}/download": {
       "get": {
         "operationId": "download_report",
+        "summary": "Download report",
         "tags": [
           "Reports"
         ],
@@ -11084,6 +11336,7 @@
     "/report-exports/{id}": {
       "get": {
         "operationId": "get_report_export",
+        "summary": "Get report export",
         "tags": [
           "Reports"
         ],
@@ -11152,80 +11405,7 @@
                     "reports": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "title": {
-                            "type": "string"
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "draft",
-                              "finalized"
-                            ]
-                          },
-                          "reportType": {
-                            "type": "string",
-                            "enum": [
-                              "internal",
-                              "customer_facing",
-                              "attestation_letter"
-                            ]
-                          },
-                          "exportFolderId": {
-                            "type": "string"
-                          },
-                          "scopeApplicationId": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "scopeApplicationIds": {
-                            "anyOf": [
-                              {
-                                "type": "array",
-                                "items": {
-                                  "type": "string"
-                                }
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "scopeName": {
-                            "description": "Name of the report scope this export was generated for.",
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "lastVersionAt": {
-                            "type": [
-                              "string",
-                              "null"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "title",
-                          "status",
-                          "reportType",
-                          "exportFolderId",
-                          "scopeApplicationId",
-                          "scopeName",
-                          "createdAt",
-                          "lastVersionAt"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/components/schemas/Report"
                       }
                     }
                   },
@@ -11299,6 +11479,7 @@
     "/report-scopes": {
       "get": {
         "operationId": "list_report_scopes",
+        "summary": "List report scopes",
         "tags": [
           "Reports"
         ],
@@ -11373,6 +11554,7 @@
       },
       "post": {
         "operationId": "create_report_scope",
+        "summary": "Create report scope",
         "tags": [
           "Reports"
         ],
@@ -11476,6 +11658,7 @@
     "/report-scopes/{id}": {
       "post": {
         "operationId": "update_report_scope",
+        "summary": "Update report scope",
         "tags": [
           "Reports"
         ],
@@ -11584,6 +11767,7 @@
       },
       "delete": {
         "operationId": "delete_report_scope",
+        "summary": "Delete report scope",
         "tags": [
           "Reports"
         ],
@@ -11678,6 +11862,7 @@
     "/code-providers/connect-link": {
       "post": {
         "operationId": "create_code_provider_connect_link",
+        "summary": "Create code provider connect link",
         "tags": [
           "Code"
         ],
@@ -11785,6 +11970,7 @@
     "/code-repositories": {
       "get": {
         "operationId": "list_code_repositories",
+        "summary": "List code repositories",
         "tags": [
           "Code"
         ],
@@ -11888,6 +12074,7 @@
     "/code-repositories/branches": {
       "get": {
         "operationId": "list_code_repository_branches",
+        "summary": "List code repository branches",
         "tags": [
           "Code"
         ],
@@ -12060,6 +12247,7 @@
     "/code-review-repositories": {
       "get": {
         "operationId": "list_code_review_repositories",
+        "summary": "List code review repositories",
         "tags": [
           "Code"
         ],
@@ -12151,6 +12339,7 @@
       },
       "post": {
         "operationId": "add_code_review_repositories",
+        "summary": "Add code review repositories",
         "tags": [
           "Code"
         ],
@@ -12293,6 +12482,7 @@
     "/code-review-repositories/{id}/review-scope": {
       "post": {
         "operationId": "update_code_review_repository_scope",
+        "summary": "Update code review repository scope",
         "tags": [
           "Code"
         ],
@@ -12408,6 +12598,7 @@
     "/code-review-repositories/{id}": {
       "delete": {
         "operationId": "remove_code_review_repository",
+        "summary": "Remove code review repository",
         "tags": [
           "Code"
         ],
@@ -12492,6 +12683,7 @@
     "/processes": {
       "get": {
         "operationId": "list_processes",
+        "summary": "List processes",
         "tags": [
           "Pentests"
         ],
@@ -12568,6 +12760,7 @@
     "/processes/past": {
       "get": {
         "operationId": "list_past_processes",
+        "summary": "List past processes",
         "tags": [
           "Pentests"
         ],
@@ -12685,6 +12878,7 @@
     "/workspace-run": {
       "get": {
         "operationId": "get_workspace_run_status",
+        "summary": "Get workspace run status",
         "tags": [
           "Pentests"
         ],
@@ -12767,6 +12961,7 @@
     "/processing": {
       "get": {
         "operationId": "get_processing_status",
+        "summary": "Get processing status",
         "tags": [
           "Pentests"
         ],
@@ -12849,6 +13044,7 @@
     "/processing/pause": {
       "post": {
         "operationId": "pause_processing",
+        "summary": "Pause processing",
         "tags": [
           "Pentests"
         ],
@@ -12931,6 +13127,7 @@
     "/processing/resume": {
       "post": {
         "operationId": "resume_processing",
+        "summary": "Resume processing",
         "tags": [
           "Pentests"
         ],
@@ -13013,6 +13210,7 @@
     "/routes": {
       "get": {
         "operationId": "list_routes",
+        "summary": "List routes",
         "tags": [
           "Attack surface"
         ],
@@ -13076,11 +13274,7 @@
             "style": "form",
             "explode": true,
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -13112,11 +13306,7 @@
             "style": "form",
             "explode": true,
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -13239,6 +13429,7 @@
     "/routes/{id}": {
       "get": {
         "operationId": "get_route",
+        "summary": "Get route",
         "tags": [
           "Attack surface"
         ],
@@ -13323,6 +13514,7 @@
     "/routes/archive": {
       "post": {
         "operationId": "archive_routes",
+        "summary": "Archive routes",
         "tags": [
           "Attack surface"
         ],
@@ -13437,6 +13629,7 @@
     "/routes/scope": {
       "post": {
         "operationId": "update_routes_scope",
+        "summary": "Update routes scope",
         "tags": [
           "Attack surface"
         ],
@@ -13555,6 +13748,7 @@
     "/routes/delete-archived": {
       "post": {
         "operationId": "delete_archived_routes",
+        "summary": "Delete archived routes",
         "tags": [
           "Attack surface"
         ],
@@ -13669,6 +13863,7 @@
     "/request-log": {
       "get": {
         "operationId": "list_request_log",
+        "summary": "List request log",
         "tags": [
           "Attack surface"
         ],
@@ -13870,6 +14065,7 @@
     "/request-log/{id}": {
       "get": {
         "operationId": "get_request_log_entry",
+        "summary": "Get request log entry",
         "tags": [
           "Attack surface"
         ],
@@ -13954,6 +14150,7 @@
     "/network-events": {
       "get": {
         "operationId": "list_network_events",
+        "summary": "List network events",
         "tags": [
           "Attack surface"
         ],
@@ -14037,11 +14234,7 @@
             "style": "form",
             "explode": true,
             "schema": {
-              "type": "string",
-              "enum": [
-                "true",
-                "false"
-              ]
+              "type": "boolean"
             }
           },
           {
@@ -14164,6 +14357,7 @@
     "/network-events/{id}": {
       "get": {
         "operationId": "get_network_event",
+        "summary": "Get network event",
         "tags": [
           "Attack surface"
         ],
@@ -14248,6 +14442,7 @@
     "/websocket-messages": {
       "get": {
         "operationId": "list_websocket_messages",
+        "summary": "List websocket messages",
         "tags": [
           "Attack surface"
         ],
@@ -14414,6 +14609,7 @@
     "/websocket-messages/{id}": {
       "get": {
         "operationId": "get_websocket_message",
+        "summary": "Get websocket message",
         "tags": [
           "Attack surface"
         ],
@@ -14498,6 +14694,7 @@
     "/injection-points": {
       "get": {
         "operationId": "list_injection_points",
+        "summary": "List injection points",
         "tags": [
           "Attack surface"
         ],
@@ -14599,6 +14796,7 @@
     "/pentest-checks": {
       "get": {
         "operationId": "list_pentest_checks",
+        "summary": "List pentest checks",
         "tags": [
           "Testing activity"
         ],
@@ -14797,6 +14995,7 @@
     "/pentest-checks/summary": {
       "get": {
         "operationId": "pentest_check_summary",
+        "summary": "Pentest check summary",
         "tags": [
           "Testing activity"
         ],
@@ -14907,6 +15106,7 @@
     "/pentest-checks/{id}": {
       "get": {
         "operationId": "get_pentest_check",
+        "summary": "Get pentest check",
         "tags": [
           "Testing activity"
         ],
@@ -14988,9 +15188,238 @@
         }
       }
     },
+    "/advisory-scans": {
+      "get": {
+        "operationId": "list_advisory_scans",
+        "summary": "List advisory scans",
+        "tags": [
+          "Testing activity"
+        ],
+        "description": "List advisory scans in the active workspace, newest first. Each application is checked about daily against known, externally detectable vulnerabilities from recent security advisories. Read a scan for the advisories it checked.",
+        "x-required-role": "VIEWER",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "default": 25,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "applicationId",
+            "in": "query",
+            "required": false,
+            "style": "form",
+            "explode": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AdvisoryScan"
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "size": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "page",
+                    "size"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/advisory-scans/{id}": {
+      "get": {
+        "operationId": "get_advisory_scan",
+        "summary": "Get advisory scan",
+        "tags": [
+          "Testing activity"
+        ],
+        "description": "Get an advisory scan with the security advisories it checked and the findings it reported.",
+        "x-required-role": "VIEWER",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvisoryScanDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/dependency-inventory": {
       "get": {
         "operationId": "has_dependency_inventory",
+        "summary": "Has dependency inventory",
         "tags": [
           "Attack surface"
         ],
@@ -15073,6 +15502,7 @@
     "/dependencies": {
       "get": {
         "operationId": "list_dependencies",
+        "summary": "List dependencies",
         "tags": [
           "Attack surface"
         ],
@@ -15173,18 +15603,7 @@
             "style": "form",
             "explode": true,
             "schema": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "string",
-                  "enum": [
-                    "true",
-                    "false"
-                  ]
-                }
-              ]
+              "type": "boolean"
             }
           }
         ],
@@ -15299,6 +15718,7 @@
     "/dependencies/{id}": {
       "get": {
         "operationId": "get_dependency",
+        "summary": "Get dependency",
         "tags": [
           "Attack surface"
         ],
@@ -15383,6 +15803,7 @@
     "/pentest-time-windows": {
       "get": {
         "operationId": "list_pentest_time_windows",
+        "summary": "List pentest time windows",
         "tags": [
           "Pentests"
         ],
@@ -15457,6 +15878,7 @@
       },
       "post": {
         "operationId": "create_pentest_time_window",
+        "summary": "Create pentest time window",
         "tags": [
           "Pentests"
         ],
@@ -15486,7 +15908,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 24,
-                    "description": "End hour, exclusive. 24 means end of day and is returned as 0. An end before the start runs past midnight."
+                    "description": "End hour, exclusive. 0 and 24 both mean end of day, which is returned as 24. An end before the start runs past midnight."
                   },
                   "timezone": {
                     "type": "string",
@@ -15570,6 +15992,7 @@
       },
       "put": {
         "operationId": "replace_pentest_time_windows",
+        "summary": "Replace pentest time windows",
         "tags": [
           "Pentests"
         ],
@@ -15669,6 +16092,7 @@
     "/pentest-time-windows/{id}": {
       "delete": {
         "operationId": "delete_pentest_time_window",
+        "summary": "Delete pentest time window",
         "tags": [
           "Pentests"
         ],
@@ -15763,6 +16187,7 @@
     "/pentest-schedule": {
       "get": {
         "operationId": "get_pentest_schedule",
+        "summary": "Get pentest schedule",
         "tags": [
           "Pentests"
         ],
@@ -15834,6 +16259,7 @@
       },
       "put": {
         "operationId": "update_pentest_schedule",
+        "summary": "Update pentest schedule",
         "tags": [
           "Pentests"
         ],
@@ -15853,6 +16279,7 @@
                       "ON_DEMAND",
                       "DAILY",
                       "WEEKLY",
+                      "BIWEEKLY",
                       "MONTHLY",
                       "QUARTERLY"
                     ],
@@ -15864,6 +16291,7 @@
                       "ON_DEMAND",
                       "DAILY",
                       "WEEKLY",
+                      "BIWEEKLY",
                       "MONTHLY",
                       "QUARTERLY"
                     ],
@@ -15875,6 +16303,7 @@
                       "ON_DEMAND",
                       "DAILY",
                       "WEEKLY",
+                      "BIWEEKLY",
                       "MONTHLY",
                       "QUARTERLY"
                     ]
@@ -15952,6 +16381,7 @@
     "/usage/code-review": {
       "get": {
         "operationId": "get_code_review_usage",
+        "summary": "Get code review usage",
         "tags": [
           "Workspace"
         ],
@@ -16073,6 +16503,7 @@
     "/usage": {
       "get": {
         "operationId": "get_workspace_usage",
+        "summary": "Get workspace usage",
         "tags": [
           "Workspace"
         ],
@@ -16146,6 +16577,7 @@
     "/usage/pentest-routes": {
       "get": {
         "operationId": "get_pentest_route_usage",
+        "summary": "Get pentest route usage",
         "tags": [
           "Workspace"
         ],
@@ -16219,6 +16651,7 @@
     "/usage/limits": {
       "post": {
         "operationId": "update_usage_limit",
+        "summary": "Update usage limit",
         "tags": [
           "Workspace"
         ],
@@ -16322,6 +16755,7 @@
     "/feedback": {
       "post": {
         "operationId": "submit_feedback",
+        "summary": "Submit feedback",
         "tags": [
           "Workspace"
         ],
@@ -16426,6 +16860,7 @@
     "/traces": {
       "get": {
         "operationId": "list_trace_summaries",
+        "summary": "List trace summaries",
         "tags": [
           "Testing activity"
         ],
@@ -16541,6 +16976,7 @@
     "/traces/agent-names": {
       "get": {
         "operationId": "list_trace_agent_names",
+        "summary": "List trace agent names",
         "tags": [
           "Testing activity"
         ],
@@ -16617,6 +17053,7 @@
     "/traces/{threadId}/events": {
       "get": {
         "operationId": "list_trace_events",
+        "summary": "List trace events",
         "tags": [
           "Testing activity"
         ],
@@ -16744,6 +17181,7 @@
     "/traces/{threadId}/events/{eventId}": {
       "get": {
         "operationId": "get_trace_event",
+        "summary": "Get trace event",
         "tags": [
           "Testing activity"
         ],
@@ -16836,6 +17274,7 @@
     "/exploration-steps": {
       "get": {
         "operationId": "list_exploration_steps",
+        "summary": "List exploration steps",
         "tags": [
           "Testing activity"
         ],
@@ -16965,6 +17404,7 @@
     "/testing-coverage": {
       "get": {
         "operationId": "list_testing_coverage",
+        "summary": "List testing coverage",
         "tags": [
           "Testing activity"
         ],
@@ -17041,6 +17481,7 @@
     "/workspace-config": {
       "get": {
         "operationId": "get_workspace_config",
+        "summary": "Get workspace config",
         "tags": [
           "Workspace"
         ],
@@ -17119,6 +17560,7 @@
       },
       "post": {
         "operationId": "update_workspace_config",
+        "summary": "Update workspace config",
         "tags": [
           "Workspace"
         ],
@@ -17232,6 +17674,7 @@
     "/workspace-context": {
       "get": {
         "operationId": "get_workspace_context",
+        "summary": "Get workspace context",
         "tags": [
           "Workspace"
         ],
@@ -17310,6 +17753,7 @@
       },
       "post": {
         "operationId": "upsert_workspace_context",
+        "summary": "Upsert workspace context",
         "tags": [
           "Workspace"
         ],
@@ -17402,6 +17846,7 @@
     "/context-blocks": {
       "get": {
         "operationId": "list_context_blocks",
+        "summary": "List context blocks",
         "tags": [
           "Workspace"
         ],
@@ -17476,8 +17921,96 @@
       }
     },
     "/context-blocks/{type}": {
+      "get": {
+        "operationId": "get_context_block",
+        "summary": "Get context block",
+        "tags": [
+          "Workspace"
+        ],
+        "description": "Read one context block. A block that has never been set has empty instructions.",
+        "x-required-role": "VIEWER",
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CROSS_WORKSPACE_TESTING",
+                "AUTHENTICATION",
+                "EXPLORATION",
+                "SYSTEM"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextBlock"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
       "post": {
         "operationId": "set_context_block",
+        "summary": "Set context block",
         "tags": [
           "Workspace"
         ],
@@ -17493,7 +18026,8 @@
               "enum": [
                 "CROSS_WORKSPACE_TESTING",
                 "AUTHENTICATION",
-                "EXPLORATION"
+                "EXPLORATION",
+                "SYSTEM"
               ]
             }
           }
@@ -17585,6 +18119,7 @@
     "/pentests/graybox": {
       "post": {
         "operationId": "trigger_graybox_pentest",
+        "summary": "Trigger graybox pentest",
         "tags": [
           "Pentests"
         ],
@@ -17667,6 +18202,7 @@
     "/pentests/whitebox": {
       "post": {
         "operationId": "trigger_whitebox_pentest",
+        "summary": "Trigger whitebox pentest",
         "tags": [
           "Pentests"
         ],
@@ -17759,6 +18295,7 @@
     "/findings": {
       "get": {
         "operationId": "list_findings",
+        "summary": "List findings",
         "tags": [
           "Findings"
         ],
@@ -17940,6 +18477,7 @@
     "/findings/counts": {
       "get": {
         "operationId": "finding_counts",
+        "summary": "Finding counts",
         "tags": [
           "Findings"
         ],
@@ -18145,6 +18683,7 @@
     "/findings/{id}": {
       "get": {
         "operationId": "get_finding",
+        "summary": "Get finding",
         "tags": [
           "Findings"
         ],
@@ -18229,6 +18768,7 @@
     "/findings/{id}/status-history": {
       "get": {
         "operationId": "get_finding_status_history",
+        "summary": "Get finding status history",
         "tags": [
           "Findings"
         ],
@@ -18357,9 +18897,564 @@
         }
       }
     },
+    "/findings/{id}/retest": {
+      "get": {
+        "operationId": "get_finding_retest",
+        "summary": "Get finding retest",
+        "tags": [
+          "Findings"
+        ],
+        "description": "Observe the latest retained retest execution and current finding detail. NOT_STARTED means no retained execution exists (never started or aged out), not successful completion. Terminal failures are explicit and do not imply a successful finding result.",
+        "x-required-role": "VIEWER",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
+              "description": "Finding id, or its reference such as F-012."
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "workflowId": {
+                      "type": "string"
+                    },
+                    "runId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "NOT_STARTED",
+                        "RUNNING",
+                        "COMPLETED",
+                        "FAILED",
+                        "CANCELLED",
+                        "TERMINATED",
+                        "TIMED_OUT",
+                        "CONTINUED_AS_NEW",
+                        "PAUSED",
+                        "UNKNOWN",
+                        "UNSPECIFIED"
+                      ]
+                    },
+                    "startedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "closedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "finding": {
+                      "$ref": "#/components/schemas/FindingDetail"
+                    }
+                  },
+                  "required": [
+                    "workflowId",
+                    "runId",
+                    "status",
+                    "startedAt",
+                    "closedAt",
+                    "finding"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "retest_finding",
+        "summary": "Retest finding",
+        "tags": [
+          "Findings"
+        ],
+        "description": "Start an asynchronous retest. Requires Editor or Admin. Returns 409 if a retest is already running.",
+        "x-required-role": "EDITOR",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
+              "description": "Finding id, or its reference such as F-012."
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Workflow started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Workflow already running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/{id}/accept-risk": {
+      "post": {
+        "operationId": "accept_finding_risk",
+        "summary": "Accept finding risk",
+        "tags": [
+          "Findings"
+        ],
+        "description": "Accept a finding's risk with a justification. Requires Editor or Admin.",
+        "x-required-role": "EDITOR",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
+              "description": "Finding id, or its reference such as F-012."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/{id}/compensating-control": {
+      "post": {
+        "operationId": "apply_compensating_control",
+        "summary": "Apply compensating control",
+        "tags": [
+          "Findings"
+        ],
+        "description": "Record a compensating control with a justification. Requires Editor or Admin.",
+        "x-required-role": "EDITOR",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
+              "description": "Finding id, or its reference such as F-012."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/findings/{id}/false-positive": {
+      "post": {
+        "operationId": "report_false_positive",
+        "summary": "Report false positive",
+        "tags": [
+          "Findings"
+        ],
+        "description": "Report a finding as a false positive with a comment. Heist reviews the report before closing the finding. Requires Editor or Admin.",
+        "x-required-role": "EDITOR",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
+              "description": "Finding id, or its reference such as F-012."
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "comment": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "comment"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired, or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Insufficient workspace permissions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/agent-tickets": {
       "get": {
         "operationId": "list_agent_tickets",
+        "summary": "List agent tickets",
         "tags": [
           "Findings"
         ],
@@ -18451,6 +19546,7 @@
     "/agent-tickets/{id}": {
       "get": {
         "operationId": "get_agent_ticket",
+        "summary": "Get agent ticket",
         "tags": [
           "Findings"
         ],
@@ -18535,6 +19631,7 @@
     "/agent-tickets/{id}/retry-testing": {
       "post": {
         "operationId": "retry_agent_ticket_testing",
+        "summary": "Retry agent ticket testing",
         "tags": [
           "Findings"
         ],
@@ -18631,6 +19728,7 @@
     "/agent-tickets/{id}/answer": {
       "post": {
         "operationId": "answer_agent_ticket",
+        "summary": "Answer agent ticket",
         "tags": [
           "Findings"
         ],
@@ -18893,6 +19991,7 @@
     "/inbox": {
       "get": {
         "operationId": "list_inbox_items",
+        "summary": "List inbox items",
         "tags": [
           "Findings"
         ],
@@ -18969,6 +20068,7 @@
     "/inbox/count": {
       "get": {
         "operationId": "inbox_count",
+        "summary": "Inbox count",
         "tags": [
           "Findings"
         ],
@@ -19053,6 +20153,7 @@
     "/inbox/{id}/snooze": {
       "post": {
         "operationId": "snooze_inbox_item",
+        "summary": "Snooze inbox item",
         "tags": [
           "Findings"
         ],
@@ -19172,6 +20273,7 @@
     "/inbox/{id}/unsnooze": {
       "post": {
         "operationId": "unsnooze_inbox_item",
+        "summary": "Unsnooze inbox item",
         "tags": [
           "Findings"
         ],
@@ -19262,558 +20364,10 @@
         }
       }
     },
-    "/findings/{id}/retest": {
-      "get": {
-        "operationId": "get_finding_retest",
-        "tags": [
-          "Findings"
-        ],
-        "description": "Observe the latest retained retest execution and current finding detail. NOT_STARTED means no retained execution exists (never started or aged out), not successful completion. Terminal failures are explicit and do not imply a successful finding result.",
-        "x-required-role": "VIEWER",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
-              "description": "Finding id, or its reference such as F-012."
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "workflowId": {
-                      "type": "string"
-                    },
-                    "runId": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "NOT_STARTED",
-                        "RUNNING",
-                        "COMPLETED",
-                        "FAILED",
-                        "CANCELLED",
-                        "TERMINATED",
-                        "TIMED_OUT",
-                        "CONTINUED_AS_NEW",
-                        "PAUSED",
-                        "UNKNOWN",
-                        "UNSPECIFIED"
-                      ]
-                    },
-                    "startedAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "closedAt": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
-                    },
-                    "finding": {
-                      "$ref": "#/components/schemas/FindingDetail"
-                    }
-                  },
-                  "required": [
-                    "workflowId",
-                    "runId",
-                    "status",
-                    "startedAt",
-                    "closedAt",
-                    "finding"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired, or revoked token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient workspace permissions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "retest_finding",
-        "tags": [
-          "Findings"
-        ],
-        "description": "Start an asynchronous retest. Requires Editor or Admin. Returns 409 if a retest is already running.",
-        "x-required-role": "EDITOR",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
-              "description": "Finding id, or its reference such as F-012."
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Workflow started",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "const": true
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired, or revoked token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient workspace permissions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Workflow already running",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/findings/{id}/accept-risk": {
-      "post": {
-        "operationId": "accept_finding_risk",
-        "tags": [
-          "Findings"
-        ],
-        "description": "Accept a finding's risk with a justification. Requires Editor or Admin.",
-        "x-required-role": "EDITOR",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
-              "description": "Finding id, or its reference such as F-012."
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "reason"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FindingDetail"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired, or revoked token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient workspace permissions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/findings/{id}/compensating-control": {
-      "post": {
-        "operationId": "apply_compensating_control",
-        "tags": [
-          "Findings"
-        ],
-        "description": "Record a compensating control with a justification. Requires Editor or Admin.",
-        "x-required-role": "EDITOR",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
-              "description": "Finding id, or its reference such as F-012."
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "reason": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "reason"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FindingDetail"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired, or revoked token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient workspace permissions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/findings/{id}/false-positive": {
-      "post": {
-        "operationId": "report_false_positive",
-        "tags": [
-          "Findings"
-        ],
-        "description": "Report a finding as a false positive with a comment. Heist reviews the report before closing the finding. Requires Editor or Admin.",
-        "x-required-role": "EDITOR",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[Ff]-\\d+)$",
-              "description": "Finding id, or its reference such as F-012."
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "comment": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "comment"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FindingDetail"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid request",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing, invalid, expired, or revoked token",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Insufficient workspace permissions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/openapi.json": {
       "get": {
         "operationId": "external_api_openapi",
+        "summary": "Get OpenAPI document",
         "tags": [
           "Workspace"
         ],
